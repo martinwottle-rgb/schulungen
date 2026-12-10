@@ -34,8 +34,8 @@ main{max-width:1240px;margin:0 auto;padding:24px 28px 60px;outline:none}
 @media (max-width:760px){
   .hauptnav{display:none}
   .kopf{padding:calc(10px + var(--safe-t)) 18px 10px;gap:12px}
-  main{padding:16px 16px calc(110px + var(--safe-b))}
-  .tableiste{display:flex;position:fixed;z-index:30;left:12px;right:12px;bottom:calc(10px + var(--safe-b));height:66px;border-radius:24px;
+  main{padding:16px 16px calc(90px + var(--safe-b))}
+  .tableiste{display:flex;position:fixed;z-index:30;left:12px;right:12px;bottom:max(8px, calc(var(--safe-b) - 20px));height:66px;border-radius:24px;
     background:rgba(27,33,66,.86);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);
     border:1px solid var(--line);justify-content:space-around;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.4)}
   .tableiste a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted);padding:6px 10px;min-width:64px}
@@ -269,7 +269,7 @@ textarea.feld{min-height:110px;resize:vertical;line-height:1.5}
 .status.zurueck{background:var(--card2);color:var(--muted)}
 .h2{font-size:19px;font-weight:700;margin:30px 0 12px}
 
-.toast{position:fixed;left:50%;bottom:calc(96px + var(--safe-b));transform:translate(-50%,30px);opacity:0;background:var(--text);color:var(--bg);
+.toast{position:fixed;left:50%;bottom:calc(76px + var(--safe-b));transform:translate(-50%,30px);opacity:0;background:var(--text);color:var(--bg);
   font-weight:700;font-size:14px;padding:12px 18px;border-radius:14px;transition:all .3s var(--ease);z-index:70;pointer-events:none}
 .toast.da{opacity:1;transform:translate(-50%,0)}
 .laden{color:var(--muted);padding:40px 0;text-align:center}
@@ -311,3 +311,8 @@ html.touch::-webkit-scrollbar,html.touch body::-webkit-scrollbar{display:none;wi
 
 /* Kein seitliches Verschieben der Seite (auch nicht per Touchpad) */
 html,body{overflow-x:clip;overscroll-behavior-x:none}
+
+/* Bestellformular kompakter */
+.formular{gap:12px}
+.formular textarea.feld{min-height:72px}
+@media (max-width:700px){.formular{padding:16px}}

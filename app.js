@@ -620,27 +620,26 @@ function ansichtBestellen() {
   <div class="seitenkopf"><h1>Neue Schulung bestellen</h1><p>Beschreibe, was du lernen willst. Die Bestellung landet bei Claude und wird beim nächsten Sitzungsstart gemeldet. Claude recherchiert, baut die Themenwelt in Etappen und stellt die ersten Kapitel zur Ansicht in die Bibliothek.</p></div>
   <form class="formular" id="form" novalidate>
     <label>Thema<input class="feld" id="thema" placeholder="Fruchtgummi" autocomplete="off"></label>
-    <label>Umfang <small>Schokolade ist etwa 8 von 10</small>
+    <label>Detailtiefe
       <div class="regler"><input type="range" id="umfang" min="1" max="10" step="1" value="5" aria-describedby="umfangtext"><output id="umfangwert">5/10</output></div>
       <span class="notiz" id="umfangtext"></span></label>
-    <label>Schlagworte <small>was dich besonders interessiert, mit Komma getrennt</small>
+    <label>Schlagworte
       <input class="feld" id="schlagworte" placeholder="Gelatine gegen Pektin, Mogul-Anlagen, Kochen unter Vakuum, wo passt ein Kutter" autocomplete="off"></label>
-    <label>Anmerkungen <small>optional</small>
+    <label>Anmerkungen
       <textarea class="feld" id="wunsch" placeholder="Anlass, Kunde, Fragen, die du beantwortet haben willst"></textarea></label>
-    <label>Gebraucht bis <small>optional</small><input class="feld" id="bis" type="date" style="max-width:220px"></label>
+    <label>Gebraucht bis<input class="feld" id="bis" type="date" style="max-width:220px"></label>
     <div class="fehler" id="fehler" aria-live="polite"></div>
     <button class="knopf" type="submit" style="align-self:flex-start">Bestellen</button>
   </form>
   <h2 class="h2">Deine Bestellungen</h2>
   <div class="bestliste">${Z.bestellungen.length ? Z.bestellungen.slice().reverse().map(b => {
     const s = st[b.status] || ['offen', b.status];
-    return `<div class="best"><div><div class="t">${esc(b.thema)}</div><div class="m">bestellt ${esc(b.bestellt)}${b.umfang ? ` · Umfang ${b.umfang}/10` : ''}${b.bis ? ` · bis ${esc(b.bis.split('-').reverse().join('.'))}` : ''}${b.wunsch ? ` · ${esc(b.wunsch.slice(0, 90))}${b.wunsch.length > 90 ? '…' : ''}` : ''}</div></div>
+    return `<div class="best"><div><div class="t">${esc(b.thema)}</div><div class="m">bestellt ${esc(b.bestellt)}${b.umfang ? ` · Tiefe ${b.umfang}/10` : ''}${b.bis ? ` · bis ${esc(b.bis.split('-').reverse().join('.'))}` : ''}${b.wunsch ? ` · ${esc(b.wunsch.slice(0, 90))}${b.wunsch.length > 90 ? '…' : ''}` : ''}</div></div>
       <span class="status ${s[0]}">${esc(s[1])}</span>${b.status === 'offen' ? `<button class="knopf zweit" style="padding:8px 12px;font-size:13px" data-zurueck="${b.id}">Zurückziehen</button>` : ''}</div>`;
   }).join('') : '<p class="leer">Noch keine Bestellungen.</p>'}</div>`;
 
-  const UMFANG = ['', 'Steckbrief: 1 Kapitel', 'Kurzüberblick: 2 bis 3 Kapitel', 'Überblick: 3 bis 4 Kapitel', 'Grundkurs: 5 bis 6 Kapitel',
-    'Grundkurs plus: 7 bis 9 Kapitel', 'Fachkurs: 10 bis 12 Kapitel', 'Fachkurs plus: 13 bis 16 Kapitel', 'Fachbuch: 18 bis 23 Kapitel (wie Schokolade)',
-    'Großes Fachbuch: 24 bis 30 Kapitel', 'Kompendium: über 30 Kapitel'];
+  const UMFANG = ['', 'Steckbrief: das Wichtigste in Kürze', 'Kurzüberblick', 'Überblick mit Beispielen', 'Grundwissen',
+    'Solides Grundwissen mit Zahlen', 'Fachwissen', 'Fachwissen mit Details und Praxis', 'Fachbuch-Tiefe', 'Fachbuch plus Spezialwissen', 'Expertenwissen bis ins Letzte'];
   const umfangZeigen = () => { const v = +$('#umfang').value; $('#umfangwert').textContent = `${v}/10`; $('#umfangtext').textContent = UMFANG[v]; };
   $('#umfang').oninput = umfangZeigen; umfangZeigen();
   $('#thema').oninput = () => { $('#fehler').textContent = ''; };
@@ -766,6 +765,7 @@ function ziehenZumAktualisieren() {
   };
   addEventListener('touchstart', e => {
     if (laeuft || L || scrollPos() > 0 || e.touches.length !== 1) return;
+    if (e.target.closest('input, textarea, select, button, label, .regler')) return;
     start = e.touches[0].clientY; weg = 0;
   }, {passive: true});
   addEventListener('touchmove', e => {
