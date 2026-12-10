@@ -377,3 +377,8 @@ body.lernen main{padding-bottom:0}
 .gross.quer img{max-width:none;width:100%;max-height:calc(100vw - 40px)}
 .gross.quer.grossdia .grossinnen{width:calc(100vh - 60px)}
 .gross.quer.grossdia svg{max-height:calc(100vw - 70px)}
+
+/* Lernmodus: Kopfzeile (Schließen, Fortschritt) unter Statusleiste und Dynamic Island, beim Scrollen oben fest */
+body.lernen main{padding-top:0}
+body.lernen .lernkopf{position:sticky;top:0;z-index:25;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax);padding-top:calc(10px + var(--safe-t));margin-top:0}
+@media (min-width:701px){body.lernen .lernkopf{padding-top:16px}}
