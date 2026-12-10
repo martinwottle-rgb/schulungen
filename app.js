@@ -730,7 +730,12 @@ async function start() {
   if (Z.modus === 'netz' && !Abgleich.laden()) location.hash = '#/einstellungen';
   route();
   abgleichen(Z.modus === 'netz' && !Z.kurse.length);
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const hatteAlten = !!navigator.serviceWorker.controller;
+    let neuGeladen = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hatteAlten && !neuGeladen && !L) { neuGeladen = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {});
+  }
 }
 
 start();
