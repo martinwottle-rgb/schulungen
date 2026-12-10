@@ -6,6 +6,13 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /* ---------- Ränge und Abzeichen ---------- */
+/* Auf Touch-Geräten scrollt der body selbst (ohne Scrollleiste, ohne Gummiband der ganzen Seite). */
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+if (TOUCH) document.documentElement.classList.add('touch');
+const scroller = () => TOUCH ? document.body : (document.scrollingElement || document.documentElement);
+const scrollPos = () => scroller().scrollTop;
+const scrollOben = () => scroller().scrollTo(0, 0);
+
 const RAENGE = [
   {name: 'Zuckerkorn', ab: 0}, {name: 'Bonbon', ab: 50}, {name: 'Naschwerk', ab: 120},
   {name: 'Konfiseur', ab: 250}, {name: 'Großmeister', ab: 400},
@@ -442,7 +449,7 @@ function verlassen() {
 
 function zeigeSchritt() {
   $('.rueck')?.remove();
-  window.scrollTo(0, 0);
+  scrollOben();
   if (L.i >= L.schritte.length) return kapitelEnde();
   const s = L.schritte[L.i];
   const kopf = `<div class="lerntitel">${esc(L.k.titel)} · Kapitel ${L.k.kapitel.indexOf(L.c) + 1}: ${esc(L.c.titel)}</div>`;
@@ -701,7 +708,7 @@ function ansichtEinstellungen() {
 async function route() {
   const h = location.hash.replace(/^#\/?/, '').split('/');
   if (h[0] !== 'kapitel') { document.body.classList.remove('lernen'); $('.rueck')?.remove(); L = null; }
-  window.scrollTo(0, 0);
+  scrollOben();
   switch (h[0]) {
     case 'kurs': return ansichtKurs(h[1]);
     case 'kapitel': return ansichtKapitel(h[1], h[2]);
@@ -758,16 +765,17 @@ function ziehenZumAktualisieren() {
     el.classList.toggle('bereit', d >= SCHWELLE);
   };
   addEventListener('touchstart', e => {
-    if (laeuft || L || window.scrollY > 0 || e.touches.length !== 1) return;
+    if (laeuft || L || scrollPos() > 0 || e.touches.length !== 1) return;
     start = e.touches[0].clientY; weg = 0;
   }, {passive: true});
   addEventListener('touchmove', e => {
     if (start === null) return;
     const dy = e.touches[0].clientY - start;
-    if (dy <= 0 || window.scrollY > 0) { if (weg) setze(0, false); weg = 0; return; }
+    if (dy <= 0 || scrollPos() > 0) { if (weg) setze(0, false); weg = 0; return; }
+    if (e.cancelable) e.preventDefault();   /* oben angekommen: Seite nicht mitziehen, nur der Kreisel bewegt sich */
     weg = Math.min(MAX, dy * 0.5);
     setze(weg, false);
-  }, {passive: true});
+  }, {passive: false});
   addEventListener('touchend', async () => {
     if (start === null) return;
     start = null;
