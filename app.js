@@ -730,6 +730,7 @@ async function start() {
   if (Z.modus === 'netz' && !Abgleich.laden()) location.hash = '#/einstellungen';
   route();
   abgleichen(Z.modus === 'netz' && !Z.kurse.length);
+  ziehenZumAktualisieren();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hatteAlten = !!navigator.serviceWorker.controller;
     let neuGeladen = false;
@@ -739,3 +740,50 @@ async function start() {
 }
 
 start();
+
+/* Nach unten ziehen zum Aktualisieren (wie in iOS-Apps): oben an der Seite nach unten ziehen,
+   ab der Schwelle loslassen → neue App-Version prüfen, Abgleich, Ansicht neu aufbauen. Nicht in einem laufenden Kapitel. */
+function ziehenZumAktualisieren() {
+  const SCHWELLE = 70, MAX = 110;
+  const el = document.createElement('div');
+  el.className = 'ziehen';
+  el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="44 100"/></svg>';
+  el.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(el);
+  let start = null, weg = 0, laeuft = false;
+  const setze = (d, sanft) => {
+    el.style.transition = sanft ? 'transform .3s cubic-bezier(.2,.9,.3,1.2), opacity .3s' : 'none';
+    el.style.transform = `translate(-50%, ${d - 50}px) rotate(${d * 3}deg)`;
+    el.style.opacity = Math.min(1, d / SCHWELLE);
+    el.classList.toggle('bereit', d >= SCHWELLE);
+  };
+  addEventListener('touchstart', e => {
+    if (laeuft || L || window.scrollY > 0 || e.touches.length !== 1) return;
+    start = e.touches[0].clientY; weg = 0;
+  }, {passive: true});
+  addEventListener('touchmove', e => {
+    if (start === null) return;
+    const dy = e.touches[0].clientY - start;
+    if (dy <= 0 || window.scrollY > 0) { if (weg) setze(0, false); weg = 0; return; }
+    weg = Math.min(MAX, dy * 0.5);
+    setze(weg, false);
+  }, {passive: true});
+  addEventListener('touchend', async () => {
+    if (start === null) return;
+    start = null;
+    if (weg < SCHWELLE) { setze(0, true); weg = 0; return; }
+    laeuft = true; weg = 0;
+    el.classList.add('dreht'); setze(SCHWELLE, true);
+    if (navigator.vibrate) navigator.vibrate(10);
+    try {
+      const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+      if (reg) await reg.update().catch(() => {});
+      if (reg && (reg.installing || reg.waiting)) return;   /* neue Version: controllerchange lädt die Seite neu */
+      if (Z.modus === 'laptop') { Z.kurse = await api('/api/kurse').catch(() => Z.kurse); }
+      await abgleichen(false);
+      kopfAktualisieren(); await route();
+    } finally {
+      el.classList.remove('dreht'); setze(0, true); laeuft = false;
+    }
+  });
+}
