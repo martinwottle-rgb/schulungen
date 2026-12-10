@@ -425,7 +425,7 @@ async function ansichtKapitel(kid, cid) {
     if (a.typ === 'quiz') a.fragen.forEach((f, i) => schritte.push({typ: 'frage', f, qi: `${a.id || 'q'}-${i}`}));
     else schritte.push(a);
   }
-  L = {k, c, schritte, i: 0, richtig: 0, fragen: schritte.filter(s => s.typ === 'frage').length, falsch: []};
+  L = {k, c, schritte, i: 0, richtig: 0, fragen: schritte.filter(s => s.typ === 'frage').length, falsch: [], beantwortet: new Set(), quizBegonnen: false, gespickt: false};
   document.body.classList.add('lernen');
   zeigeSchritt();
 }
@@ -450,10 +450,11 @@ function verlassen() {
 function zeigeSchritt() {
   $('.rueck')?.remove();
   scrollOben();
+  while (L.i < L.schritte.length && L.schritte[L.i].typ === 'frage' && L.beantwortet.has(L.schritte[L.i].qi)) L.i++;
   if (L.i >= L.schritte.length) return kapitelEnde();
   const s = L.schritte[L.i];
   const kopf = `<div class="lerntitel">${esc(L.k.titel)} · Kapitel ${L.k.kapitel.indexOf(L.c) + 1}: ${esc(L.c.titel)}</div>`;
-  const weiterKnopf = `<div class="lernfuss"><button class="knopf" id="weiter">Weiter</button></div>`;
+  const weiterKnopf = `<div class="lernfuss">${zurueckKnopf()}<button class="knopf" id="weiter">Weiter</button></div>`;
   if (s.typ === 'frage') return zeigeFrage(s, kopf);
   let innen = kopf + (s.titel ? `<h2>${esc(s.titel)}</h2>` : '');
   if (s.typ === 'video') {
@@ -480,7 +481,7 @@ function zeigeSchritt() {
   }
   lernRahmen(innen, weiterKnopf);
   $('#weiter').onclick = () => { L.i++; zeigeSchritt(); };
-  $('.abbildung img')?.addEventListener('click', e => e.currentTarget.closest('.abbildung').classList.toggle('gross'));
+  zurueckVerdrahten();
   $('#weiter').focus({preventScroll: true});
 }
 
@@ -493,7 +494,9 @@ function zeigeFrage(s, kopf) {
   const reihen = mischen(f.antworten.map((t, i) => ({t, i})));
   const innen = `${kopf}<div class="frage"><h3>${esc(f.frage)}</h3>
     <div class="antworten">${reihen.map((a, n) => `<button class="antwort" data-i="${a.i}"><kbd>${n + 1}</kbd><span>${esc(a.t)}</span></button>`).join('')}</div></div>`;
-  lernRahmen(innen, `<div class="lernfuss"><button class="knopf" id="pruefen" disabled>Prüfen</button></div>`);
+  L.quizBegonnen = true;
+  lernRahmen(innen, `<div class="lernfuss">${zurueckKnopf()}<button class="knopf" id="pruefen" disabled>Prüfen</button></div>`);
+  zurueckVerdrahten();
   let wahl = null;
   const knoepfe = [...document.querySelectorAll('.antwort')];
   knoepfe.forEach(b => b.onclick = () => {
@@ -506,6 +509,7 @@ function zeigeFrage(s, kopf) {
     knoepfe.forEach(b => { b.disabled = true; const i = +b.dataset.i;
       if (i === f.richtig) b.classList.add('richtig'); else if (i === wahl) b.classList.add('falsch'); b.classList.remove('gewaehlt'); });
     const key = `${L.k.id}/${L.c.id}/${s.qi}`;
+    L.beantwortet.add(s.qi);
     if (ok) {
       L.richtig++;
       if (Z.fp.falsch[key]) { delete Z.fp.falsch[key]; Z.fp.geloest[key] = new Date().toISOString(); zaehler().nachgeholt++; }
@@ -537,7 +541,7 @@ document.addEventListener('click', e => { const q = e.target.closest('[data-q]')
 
 function kapitelEnde() {
   const anteil = L.fragen ? L.richtig / L.fragen : 1;
-  const sterne = anteil >= 1 ? 3 : anteil >= .8 ? 2 : anteil >= .5 ? 1 : 0;
+  const sterne = Math.min(L.gespickt ? 2 : 3, anteil >= 1 ? 3 : anteil >= .8 ? 2 : anteil >= .5 ? 1 : 0);
   const key = schluessel(L.k.id, L.c.id);
   const alt = Z.fp.kapitel[key] || {sterne: 0, versuche: 0, bestAnteil: 0};
   const neuBest = sterne > alt.sterne;
@@ -555,7 +559,7 @@ function kapitelEnde() {
   $('#inhalt').innerHTML = `<div class="lern"><div class="ende blatt">
     <div class="endsterne">${[0, 1, 2].map(i => `<svg viewBox="-11 -11 22 22" class="${i < sterne ? 'an' : ''}" style="animation-delay:${.25 + i * .35}s"><use href="#pStern" fill="url(#gGold)"/></svg>`).join('')}</div>
     <h2>${sterne === 3 ? 'Perfekt!' : sterne ? 'Kapitel geschafft!' : 'Noch einmal versuchen?'}</h2>
-    <p class="leer">${sterne === 3 ? 'Alle Fragen richtig.' : sterne ? `Wiederhole das Kapitel, um ${3 - sterne === 1 ? 'den dritten Stern' : 'alle 3 Sterne'} zu holen.` : 'Für den ersten Stern brauchst du mindestens die Hälfte richtig.'}${neuBest && alt.sterne ? ' Neuer Bestwert!' : ''}</p>
+    <p class="leer">${L.gespickt && anteil >= 1 ? 'Alle Fragen richtig, aber du bist im Quiz zurückgegangen: höchstens 2 Sterne. ' : ''}${sterne === 3 ? 'Alle Fragen richtig.' : sterne ? `Wiederhole das Kapitel, um ${3 - sterne === 1 ? 'den dritten Stern' : 'alle 3 Sterne'} zu holen.` : 'Für den ersten Stern brauchst du mindestens die Hälfte richtig.'}${neuBest && alt.sterne ? ' Neuer Bestwert!' : ''}</p>
     <div class="endwerte"><div><b>${L.richtig} / ${L.fragen}</b><span>richtig</span></div><div><b>${Math.round(anteil * 100)} %</b><span>Trefferquote</span></div><div><b>${Z.fp.kapitel[key].sterne} ★</b><span>Bestwert im Kapitel</span></div></div>
     ${neueAbz.map(a => `<div class="kachel" style="display:flex;align-items:center;gap:14px;text-align:left"><div style="width:60px">${abzeichenBild(a, true)}</div><div><div class="lbl">Neues Abzeichen</div><b style="font-size:17px">${esc(a.t)}</b><div class="leer" style="font-size:13px">${esc(a.m)}</div></div></div>`).join('')}
     <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:10px">
@@ -885,3 +889,47 @@ function diagrammSvg(d) {
     if (i >= 0) g += `<rect x="${x0 + schritt * i}" y="${y1 - 6}" width="${schritt}" height="${y0 - y1 + 6}" fill="#FF5A3C" opacity=".10" rx="6"/><text x="${x0 + schritt * (i + .5)}" y="${y1 + 8}" text-anchor="middle" class="dm">${esc(m.text)}</text>`; }
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.titel || 'Diagramm')}">${leg}${d.einheit ? `<text x="${x0 - 8}" y="${y1 - 12}" text-anchor="end" class="dl">${esc(d.einheit)}</text>` : ''}${g}</svg>`;
 }
+
+/* Zurück: vor dem Quiz frei; ab der ersten Quizfrage kostet es den dritten Stern (sonst könnte man nachschlagen). */
+function vorherigerInhalt() {
+  let j = L.i - 1;
+  while (j >= 0 && L.schritte[j].typ === 'frage') j--;
+  return j;
+}
+function zurueckKnopf() {
+  if (vorherigerInhalt() < 0) return '';
+  const kostet = L.quizBegonnen && !L.gespickt;
+  return `<button class="knopf zweit" id="zurueck" title="${kostet ? 'Ab jetzt sind höchstens 2 Sterne möglich' : ''}">‹ Zurück${kostet ? ' <small>(max. 2 ★)</small>' : ''}</button>`;
+}
+function zurueckVerdrahten() {
+  const b = $('#zurueck'); if (!b) return;
+  b.onclick = () => {
+    if (L.quizBegonnen && !L.gespickt) {
+      if (!confirm('Zurückgehen während des Quiz: In diesem Durchgang sind dann höchstens 2 Sterne möglich. Trotzdem zurück?')) return;
+      L.gespickt = true;
+    }
+    L.i = vorherigerInhalt(); zeigeSchritt();
+  };
+}
+
+/* Bilder und Diagramme antippen: groß anzeigen; auf dem Handy hochkant breite Grafiken quer drehen. */
+document.addEventListener('click', e => {
+  const fig = e.target.closest('.blatt .abbildung, .blatt .diagramm');
+  if (!fig || e.target.closest('a, details')) return;
+  e.preventDefault();
+  const inhalt = fig.querySelector('img, svg'); if (!inhalt) return;
+  const kopie = inhalt.cloneNode(true);
+  const breit = inhalt.tagName === 'svg' ? true : (inhalt.naturalWidth / Math.max(1, inhalt.naturalHeight)) > 1.15;
+  const drehen = breit && innerHeight > innerWidth * 1.2;
+  const o = document.createElement('div');
+  o.className = 'gross' + (drehen ? ' quer' : '') + (inhalt.tagName === 'svg' ? ' grossdia' : '');
+  o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Vergrößerte Ansicht, antippen zum Schließen');
+  const cap = fig.querySelector('figcaption');
+  o.innerHTML = `<div class="grossinnen"></div><button class="grosszu" aria-label="Schließen">✕</button>`;
+  o.firstChild.appendChild(kopie);
+  if (cap) o.firstChild.insertAdjacentHTML('beforeend', `<div class="grosscap">${cap.innerHTML}</div>`);
+  const zu = () => { o.remove(); removeEventListener('keydown', esc_); };
+  const esc_ = ev => { if (ev.key === 'Escape') zu(); };
+  o.onclick = zu; addEventListener('keydown', esc_);
+  document.body.appendChild(o);
+});

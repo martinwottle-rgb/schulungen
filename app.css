@@ -356,3 +356,24 @@ details.quellen summary::before{content:"›";display:inline-block;margin-right:
 details.quellen[open] summary::before{transform:rotate(90deg)}
 details.quellen div{margin-top:8px}
 @media (max-width:760px){.folie.zwei{grid-template-columns:1fr}.kern{font-size:16.5px}}
+
+/* Zurück-Knopf, Lernmodus ohne Leerraum unten */
+.lernfuss{justify-content:space-between}
+.lernfuss .knopf:only-child{margin-left:auto}
+.lernfuss #zurueck small{font-size:12px;color:var(--muted);font-weight:600}
+body.lernen main{padding-bottom:0}
+@media (max-width:700px){body.lernen main{padding-bottom:0}}
+/* Großansicht */
+.abbildung img,.diagramm svg{cursor:zoom-in}
+.gross{position:fixed;inset:0;z-index:80;background:rgba(8,10,22,.96);display:flex;align-items:center;justify-content:center;padding:calc(20px + var(--safe-t)) 16px calc(20px + var(--safe-b));cursor:zoom-out}
+.grossinnen{max-width:100%;max-height:100%;display:flex;flex-direction:column;align-items:center}
+.gross img{max-width:96vw;max-height:84vh;object-fit:contain;border-radius:10px}
+.gross.grossdia .grossinnen{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;width:min(1400px,96vw)}
+.gross.grossdia svg{width:100%;height:auto;max-height:80vh}
+.gross .dl{font-size:12px;fill:#8F97B8}.gross .dk{font-size:13px;fill:#C9CFDB;font-weight:600}.gross .dw{font-size:12.5px;fill:#E8EBF5;font-weight:700}.gross .dm{font-size:12px;fill:#FF8A70;font-weight:700}.gross .dg{stroke:#262C55}
+.grosscap{font-size:12px;color:#A9B0C8;margin-top:10px;text-align:center}
+.grosszu{position:absolute;top:calc(12px + var(--safe-t));right:14px;font-size:24px;color:#C9CFDB;background:none;border:0;padding:8px}
+.gross.quer .grossinnen{flex:none;transform:rotate(90deg);width:calc(100vh - 40px - var(--safe-t) - var(--safe-b));max-width:none}
+.gross.quer img{max-width:none;width:100%;max-height:calc(100vw - 40px)}
+.gross.quer.grossdia .grossinnen{width:calc(100vh - 60px)}
+.gross.quer.grossdia svg{max-height:calc(100vw - 70px)}
