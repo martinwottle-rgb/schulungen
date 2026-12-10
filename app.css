@@ -383,3 +383,5 @@ body.lernen main{padding-top:0}
 body.lernen .lernkopf{position:sticky;top:0;z-index:25;background:var(--bg);padding-top:calc(10px + var(--safe-t));margin-top:0}
 @media (min-width:701px){body.lernen .lernkopf{padding-top:16px}}
 body.lernen .lernkopf::before{content:"";position:absolute;top:0;bottom:0;left:-50vw;right:-50vw;background:var(--bg);z-index:-1}
+/* iPhone: Weichzeichner hinter der Kopfzeile lässt Text und Symbole unscharf wirken, daher fester Hintergrund */
+html.touch .kopf{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
