@@ -7,17 +7,17 @@ const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
 /* ---------- Ränge und Abzeichen ---------- */
 const RAENGE = [
-  {name: 'Kakaobohne', ab: 0}, {name: 'Kakaonib', ab: 50}, {name: 'Tafelmeister', ab: 120},
-  {name: 'Chocolatier', ab: 250}, {name: 'Großmeister', ab: 400},
+  {name: 'Zuckerkorn', ab: 0}, {name: 'Bonbon', ab: 50}, {name: 'Naschwerk', ab: 120},
+  {name: 'Konfiseur', ab: 250}, {name: 'Großmeister', ab: 400},
 ];
 
 const ABZEICHEN = [
   {id: 'erstes', t: 'Erster Bissen', m: 'Das erste Kapitel abgeschlossen', farbe: '#8C5636', pruef: s => s.durchlaeufe >= 1},
-  {id: 'drei', t: 'Volle Tafel', m: 'Ein Kapitel mit 3 Sternen', farbe: '#E09A00', pruef: s => s.voll >= 1},
+  {id: 'drei', t: 'Volle Punktzahl', m: 'Ein Kapitel mit 3 Sternen', farbe: '#E09A00', pruef: s => s.voll >= 1},
   {id: 'zehnvoll', t: 'Perfektionist', m: '10 Kapitel mit 3 Sternen', farbe: '#FFC531', pruef: s => s.voll >= 10},
   {id: 'kurs', t: 'Themenwelt durch', m: 'Alle Kapitel einer Themenwelt geschafft', farbe: '#2BD9A8', pruef: s => s.kurseDurch >= 1},
   {id: 'kursvoll', t: 'Meister der Welt', m: 'Eine Themenwelt komplett mit 3 Sternen', farbe: '#21B88E', pruef: s => s.kurseVoll >= 1},
-  {id: 'drei5', t: 'Fünf volle Tafeln', m: '5 Kapitel mit 3 Sternen', farbe: '#FF5A3C', pruef: s => s.voll >= 5},
+  {id: 'drei5', t: 'Fünfmal volle Punktzahl', m: '5 Kapitel mit 3 Sternen', farbe: '#FF5A3C', pruef: s => s.voll >= 5},
   {id: 'zwei', t: 'Zwei Welten', m: 'In zwei Themenwelten mindestens ein Kapitel geschafft', farbe: '#ED1C24', pruef: s => s.welten >= 2},
   {id: 'fragen100', t: 'Hundert Antworten', m: '100 Quizfragen richtig beantwortet', farbe: '#B3121A', pruef: s => s.richtigGesamt >= 100},
   {id: 'fleiss', t: 'Fleißig', m: '25 Kapitel-Durchläufe', farbe: '#38B6FF', pruef: s => s.durchlaeufe >= 25},
@@ -50,13 +50,13 @@ const tafel = (z = 3, s = 3) => {
 function rangBild(i, zu) {
   if (zu) return `<svg viewBox="0 0 64 70" aria-hidden="true"><use href="#pSchild" fill="#262C55"/><rect x="22" y="32" width="20" height="16" rx="3" fill="#59628F"/><path d="M26 32v-5a6 6 0 0 1 12 0v5" fill="none" stroke="#59628F" stroke-width="3"/></svg>`;
   const innen = [
-    `<ellipse cx="32" cy="35" rx="13" ry="18" fill="#8C5636"/><path d="M32 19V51" stroke="#5A3220" stroke-width="2"/><path d="M24 26q8 9 0 18M40 26q-8 9 0 18" stroke="#5A3220" stroke-width="1.5" fill="none"/>`,
-    `<g fill="#C88B5C"><path d="M20 28l8-5 5 8-8 5z"/><path d="M36 22l9 2-2 9-9-2z"/><path d="M25 40l9-2 2 9-9 2z"/><path d="M39 37l7 5-5 7-7-5z"/></g>`,
-    `<g transform="translate(32,35) rotate(-8) scale(.38)" fill="url(#gChocD)" stroke="#A06C48" stroke-width="2"><rect x="-44" y="-30" width="88" height="60" rx="8" fill="url(#gChoc)"/>${tafel(3, 3)}</g>`,
-    `<g transform="translate(32,36)"><path d="M-14 -2a14 14 0 0 0 28 0z" fill="url(#gChoc)"/><path d="M-14 -2q14 -14 28 0" fill="#5A3220"/><path d="M-9 -6q3 -5 6 0q3 -5 6 0q3 -5 6 0" stroke="#FFE07A" stroke-width="2" fill="none"/></g>`,
+    `<g transform="translate(32,36)"><path d="M-11 -6l11 -6 11 6v13l-11 6 -11 -6z" fill="#F4F1EA"/><path d="M-11 -6l11 6 11 -6M0 0v13" stroke="#C9C2B4" stroke-width="1.2" fill="none"/><circle cx="-5" cy="-6" r="1.2" fill="#fff"/></g>`,
+    `<g transform="translate(32,35)"><path d="M-9 0l-9 -7v14z" fill="#FF8FB1"/><path d="M9 0l9 -7v14z" fill="#FF8FB1"/><ellipse rx="10" ry="8" fill="#FF5A8A"/><path d="M-6 -5q6 10 12 0" stroke="#fff" stroke-width="1.6" fill="none" opacity=".8"/></g>`,
+    `<g transform="translate(32,36)" fill="#FFB020"><circle cx="-6" cy="-13" r="3.2"/><circle cx="6" cy="-13" r="3.2"/><circle cy="-8" r="7"/><ellipse cy="4" rx="9" ry="9"/><circle cx="-9" cy="-1" r="3"/><circle cx="9" cy="-1" r="3"/><circle cx="-6" cy="12" r="3.4"/><circle cx="6" cy="12" r="3.4"/><circle cx="-2.5" cy="-9" r="1" fill="#7A4A00"/><circle cx="2.5" cy="-9" r="1" fill="#7A4A00"/></g>`,
+    `<g transform="translate(32,36)"><path d="M-11 4h22v8h-22z" fill="#E9EDF5"/><path d="M-12 4c-6 -2 -6 -12 1 -12c1 -6 9 -8 11 -3c3 -5 11 -3 11 3c7 0 7 10 1 12z" fill="#fff"/><path d="M-11 8h22" stroke="#C8CFDC" stroke-width="1.2"/></g>`,
     `<g transform="translate(32,35)"><path d="M-16 6l4-16 7 9 5-13 5 13 7-9 4 16z" fill="url(#gGold)"/><rect x="-16" y="6" width="32" height="6" rx="2" fill="#E09A00"/></g>`,
   ][i];
-  const grund = ['#4A3424', '#5A3A26', 'url(#gRot)', '#7A1E4A', '#3A2E7A'][i];
+  const grund = ['#2E4A6B', '#7A1E4A', 'url(#gRot)', '#1F6B5A', '#3A2E7A'][i];
   return `<svg viewBox="0 0 64 70" aria-hidden="true"><use href="#pSchild" fill="${grund}"/><path d="M32 6L56 14.5V36C56 49.5 46 59 32 63.5 18 59 8 49.5 8 36V14.5Z" fill="none" stroke="${i >= 2 ? '#FFD27A' : '#A9744C'}" stroke-width="1.5"/>${innen}${i >= 2 ? '<path d="M8 50Q32 44 56 50L54 57Q32 51 10 57Z" fill="#FFC531"/>' : ''}</svg>`;
 }
 
@@ -456,7 +456,7 @@ function zeigeSchritt() {
   } else if (s.typ === 'text') {
     innen += `<div class="text">${md(s.text, L.c.quellen)}</div>`;
   } else if (s.typ === 'bild') {
-    innen += `<figure class="bild"><img src="${esc(s.src || '')}" alt="${esc(s.alt || s.titel || 'Abbildung')}" loading="lazy">
+    innen += `<figure class="abbildung"><img src="${esc(s.src || '')}" alt="${esc(s.alt || s.titel || 'Abbildung')}" loading="lazy">
       ${s.quelle ? `<figcaption>Quelle: ${esc(s.quelle)}</figcaption>` : ''}</figure>`;
     if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, L.c.quellen)}</div>`;
   } else if (s.typ === 'fakten') {
@@ -466,7 +466,7 @@ function zeigeSchritt() {
   if (L.c.quellen && /\[\d+\]/.test(JSON.stringify(s))) innen += quellenBlock(L.c.quellen);
   lernRahmen(innen, weiterKnopf);
   $('#weiter').onclick = () => { L.i++; zeigeSchritt(); };
-  $('.bild img')?.addEventListener('click', e => e.currentTarget.closest('.bild').classList.toggle('gross'));
+  $('.abbildung img')?.addEventListener('click', e => e.currentTarget.closest('.abbildung').classList.toggle('gross'));
   $('#weiter').focus({preventScroll: true});
 }
 
@@ -613,10 +613,13 @@ function ansichtBestellen() {
   <div class="seitenkopf"><h1>Neue Schulung bestellen</h1><p>Beschreibe, was du lernen willst. Die Bestellung landet bei Claude und wird beim nächsten Sitzungsstart gemeldet. Claude recherchiert, baut die Themenwelt in Etappen und stellt die ersten Kapitel zur Ansicht in die Bibliothek.</p></div>
   <form class="formular" id="form" novalidate>
     <label>Thema<input class="feld" id="thema" placeholder="Fruchtgummi" autocomplete="off"></label>
-    <label>Was ist dir wichtig? <small>Schwerpunkte, Fragen, Maschinen, Kunden, Anlass</small>
-      <textarea class="feld" id="wunsch" placeholder="Rezepturen, Gelatine gegen Pektin, Mogul-Anlagen, Kochen und Vakuum, wo passt ein Kutter"></textarea></label>
-    <label>Tiefe<div class="wahl" id="tiefe">
-      <button type="button" data-v="ueberblick">Überblick</button><button type="button" data-v="fachbuch" class="an">Fachbuch-Tiefe</button><button type="button" data-v="experte">Experte</button></div></label>
+    <label>Umfang <small>Schokolade ist etwa 8 von 10</small>
+      <div class="regler"><input type="range" id="umfang" min="1" max="10" step="1" value="5" aria-describedby="umfangtext"><output id="umfangwert">5/10</output></div>
+      <span class="notiz" id="umfangtext"></span></label>
+    <label>Schlagworte <small>was dich besonders interessiert, mit Komma getrennt</small>
+      <input class="feld" id="schlagworte" placeholder="Gelatine gegen Pektin, Mogul-Anlagen, Kochen unter Vakuum, wo passt ein Kutter" autocomplete="off"></label>
+    <label>Anmerkungen <small>optional</small>
+      <textarea class="feld" id="wunsch" placeholder="Anlass, Kunde, Fragen, die du beantwortet haben willst"></textarea></label>
     <label>Gebraucht bis <small>optional</small><input class="feld" id="bis" type="date" style="max-width:220px"></label>
     <div class="fehler" id="fehler" aria-live="polite"></div>
     <button class="knopf" type="submit" style="align-self:flex-start">Bestellen</button>
@@ -624,20 +627,23 @@ function ansichtBestellen() {
   <h2 class="h2">Deine Bestellungen</h2>
   <div class="bestliste">${Z.bestellungen.length ? Z.bestellungen.slice().reverse().map(b => {
     const s = st[b.status] || ['offen', b.status];
-    return `<div class="best"><div><div class="t">${esc(b.thema)}</div><div class="m">bestellt ${esc(b.bestellt)}${b.bis ? ` · bis ${esc(b.bis.split('-').reverse().join('.'))}` : ''}${b.wunsch ? ` · ${esc(b.wunsch.slice(0, 90))}${b.wunsch.length > 90 ? '…' : ''}` : ''}</div></div>
+    return `<div class="best"><div><div class="t">${esc(b.thema)}</div><div class="m">bestellt ${esc(b.bestellt)}${b.umfang ? ` · Umfang ${b.umfang}/10` : ''}${b.bis ? ` · bis ${esc(b.bis.split('-').reverse().join('.'))}` : ''}${b.wunsch ? ` · ${esc(b.wunsch.slice(0, 90))}${b.wunsch.length > 90 ? '…' : ''}` : ''}</div></div>
       <span class="status ${s[0]}">${esc(s[1])}</span>${b.status === 'offen' ? `<button class="knopf zweit" style="padding:8px 12px;font-size:13px" data-zurueck="${b.id}">Zurückziehen</button>` : ''}</div>`;
   }).join('') : '<p class="leer">Noch keine Bestellungen.</p>'}</div>`;
 
-  let tiefe = 'fachbuch';
-  document.querySelectorAll('#tiefe button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('#tiefe button').forEach(x => x.classList.toggle('an', x === b)); tiefe = b.dataset.v; });
+  const UMFANG = ['', 'Steckbrief: 1 Kapitel', 'Kurzüberblick: 2 bis 3 Kapitel', 'Überblick: 3 bis 4 Kapitel', 'Grundkurs: 5 bis 6 Kapitel',
+    'Grundkurs plus: 7 bis 9 Kapitel', 'Fachkurs: 10 bis 12 Kapitel', 'Fachkurs plus: 13 bis 16 Kapitel', 'Fachbuch: 18 bis 23 Kapitel (wie Schokolade)',
+    'Großes Fachbuch: 24 bis 30 Kapitel', 'Kompendium: über 30 Kapitel'];
+  const umfangZeigen = () => { const v = +$('#umfang').value; $('#umfangwert').textContent = `${v}/10`; $('#umfangtext').textContent = UMFANG[v]; };
+  $('#umfang').oninput = umfangZeigen; umfangZeigen();
   $('#thema').oninput = () => { $('#fehler').textContent = ''; };
   $('#form').onsubmit = async e => {
     e.preventDefault();
     const thema = $('#thema').value.trim();
     if (!thema) { $('#fehler').textContent = 'Gib ein Thema ein.'; $('#thema').focus(); return; }
     const d = new Date(), zwei = n => String(n).padStart(2, '0');
-    const b = {id: Math.random().toString(16).slice(2, 10), thema, wunsch: $('#wunsch').value.trim(), tiefe, bis: $('#bis').value,
+    const b = {id: Math.random().toString(16).slice(2, 10), thema, wunsch: $('#wunsch').value.trim(), umfang: +$('#umfang').value,
+      schlagworte: $('#schlagworte').value.split(',').map(x => x.trim()).filter(Boolean), bis: $('#bis').value,
       bestellt: `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}:${zwei(d.getMinutes())}`, status: 'offen'};
     if (Z.modus === 'laptop') {
       try { await api('/api/bestellungen', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); }
