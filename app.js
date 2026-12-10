@@ -462,6 +462,8 @@ function zeigeSchritt() {
     if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, L.c.quellen)}</div>`;
   } else if (s.typ === 'text') {
     innen += `<div class="text">${md(s.text, L.c.quellen)}</div>`;
+  } else if (s.typ === 'folie') {
+    innen = kopf + folieHtml(s);
   } else if (s.typ === 'bild') {
     innen += `<figure class="abbildung"><img src="${esc(s.src || '')}" alt="${esc(s.alt || s.titel || 'Abbildung')}" loading="lazy">
       ${s.quelle ? `<figcaption>Quelle: ${esc(s.quelle)}</figcaption>` : ''}</figure>`;
@@ -470,7 +472,12 @@ function zeigeSchritt() {
     innen += `<div class="fakten">${(s.werte || []).map(w => `<div><b>${esc(w.wert)}</b><span>${esc(w.label)}</span></div>`).join('')}</div>`;
     if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, L.c.quellen)}</div>`;
   }
-  if (L.c.quellen && /\[\d+\]/.test(JSON.stringify(s))) innen += quellenBlock(L.c.quellen);
+  if (L.c.quellen) {
+    const nr = new Set([...JSON.stringify(s).matchAll(/\[(\d+)\]/g)].map(m => m[1]));
+    (s.quellenNr || []).forEach(n => nr.add(String(n)));
+    const q = L.c.quellen.filter(x => nr.has(String(x.nr)));
+    if (q.length) innen += quellenBlock(q);
+  }
   lernRahmen(innen, weiterKnopf);
   $('#weiter').onclick = () => { L.i++; zeigeSchritt(); };
   $('.abbildung img')?.addEventListener('click', e => e.currentTarget.closest('.abbildung').classList.toggle('gross'));
@@ -478,7 +485,7 @@ function zeigeSchritt() {
 }
 
 function quellenBlock(q) {
-  return `<div class="quellen"><b>Quellen</b><br>${q.map(x => `<span id="q${x.nr}">[${x.nr}] ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.titel)}</a>` : esc(x.titel)}</span>`).join('<br>')}</div>`;
+  return `<details class="quellen"><summary>Quellen (${q.length})</summary><div>${q.map(x => `<span id="q${x.nr}">[${x.nr}] ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.titel)}</a>` : esc(x.titel)}</span>`).join('<br>')}</div></details>`;
 }
 
 function zeigeFrage(s, kopf) {
@@ -526,7 +533,7 @@ function zeigeFrage(s, kopf) {
 }
 
 document.addEventListener('keydown', e => { if (L && L.tasten) L.tasten(e); });
-document.addEventListener('click', e => { const q = e.target.closest('[data-q]'); if (!q) return; e.preventDefault(); document.getElementById('q' + q.dataset.q)?.scrollIntoView({behavior: 'smooth', block: 'center'}); });
+document.addEventListener('click', e => { const q = e.target.closest('[data-q]'); if (!q) return; e.preventDefault(); const d = document.querySelector('details.quellen'); if (d) d.open = true; document.getElementById('q' + q.dataset.q)?.scrollIntoView({behavior: 'smooth', block: 'center'}); });
 
 function kapitelEnde() {
   const anteil = L.fragen ? L.richtig / L.fragen : 1;
@@ -794,4 +801,87 @@ function ziehenZumAktualisieren() {
       el.classList.remove('dreht'); setze(0, true); laeuft = false;
     }
   });
+}
+
+/* ---------- Folien: Titel, Kernsatz, Bild oder Diagramm, Punkte mit Symbol, Kacheln, Merksatz ---------- */
+const SYMBOLE = {
+  sonne: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  baum: '<path d="M12 22v-7"/><path d="M12 15c-4 0-7-2.5-7-6a7 7 0 0 1 14 0c0 3.5-3 6-7 6z"/>',
+  blatt: '<path d="M5 19c0-8 5-14 15-15-1 10-7 15-15 15z"/><path d="M5 19l8-8"/>',
+  bluete: '<circle cx="12" cy="12" r="2.5"/><path d="M12 9.5c-1.5-3-1.5-5 0-6.5 1.5 1.5 1.5 3.5 0 6.5zM12 14.5c1.5 3 1.5 5 0 6.5-1.5-1.5-1.5-3.5 0-6.5zM9.5 12c-3 1.5-5 1.5-6.5 0 1.5-1.5 3.5-1.5 6.5 0zM14.5 12c3-1.5 5-1.5 6.5 0-1.5 1.5-3.5 1.5-6.5 0z"/>',
+  schote: '<path d="M12 3c4 2 6 6 6 9s-2 7-6 9c-4-2-6-6-6-9s2-7 6-9z"/><path d="M12 3v18M9 7c2 3 2 7 0 10M15 7c-2 3-2 7 0 10"/>',
+  welt: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  karte: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+  waage: '<path d="M12 3v18M5 21h14M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
+  fabrik: '<path d="M3 21V10l6 4V10l6 4V6l6 3v12z"/><path d="M7 17h2M12 17h2M17 17h2"/>',
+  warnung: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
+  virus: '<circle cx="12" cy="12" r="5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5L19 19M5 19l3.5-3.5M15.5 8.5L19 5"/>',
+  regen: '<path d="M7 15a4 4 0 0 1 .5-8A6 6 0 0 1 19 9a3 3 0 0 1-1 6z"/><path d="M8 19l-1 2M12 19l-1 2M16 19l-1 2"/>',
+  geld: '<circle cx="12" cy="12" r="9"/><path d="M15 9a3 3 0 0 0-3-1.5c-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2a3 3 0 0 1-3-1.5M12 6v1.5M12 16.5V18"/>',
+  uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  trendab: '<path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/>',
+  zahnrad: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  haken: '<path d="M4 12l5 5L20 6"/>',
+  menschen: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2.2 5 5"/>',
+  lupe: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+  tropfen: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
+  thermometer: '<path d="M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0z"/>',
+  schiff: '<path d="M3 17l2 4h14l2-4zM5 17V11h14v6M9 11V6h6v5"/>',
+};
+const FARBEN = {gold: '#FFC531', gruen: '#2BD9A8', cyan: '#38B6FF', rot: '#FF5A3C', rosa: '#FF8FB1', lila: '#9B8CFF', braun: '#C88B5C'};
+const farbe = f => FARBEN[f] || f || '#38B6FF';
+const symbol = (n, f) => `<svg class="sym" viewBox="0 0 24 24" fill="none" stroke="${farbe(f)}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SYMBOLE[n] || SYMBOLE.info}</svg>`;
+
+function folieHtml(f) {
+  const q = L.c.quellen;
+  const z = t => md(t, q).replace(/^<p>|<\/p>$/g, '');
+  let v = '';
+  if (f.bild) v = `<figure class="abbildung"><img src="${esc(f.bild.src || '')}" alt="${esc(f.bild.alt || f.titel || '')}" loading="lazy">${f.bild.quelle ? `<figcaption>Quelle: ${esc(f.bild.quelle)}</figcaption>` : ''}</figure>`;
+  else if (f.diagramm) v = `<figure class="diagramm">${diagrammSvg(f.diagramm)}${f.diagramm.quelle ? `<figcaption>Daten: ${esc(f.diagramm.quelle)}</figcaption>` : ''}</figure>`;
+  const punkte = (f.punkte || []).map(p => `<div class="punkt">${symbol(p.symbol, p.farbe)}<div><b>${z(p.titel)}</b>${p.text ? `<span>${z(p.text)}</span>` : ''}</div></div>`).join('');
+  const kacheln = (f.kacheln || []).map(k => `<div class="kachel"><b style="color:${k.farbe ? farbe(k.farbe) : 'var(--text)'}">${esc(k.wert)}</b><span>${z(k.label)}</span></div>`).join('');
+  const breit = f.layout === 'breit' || !punkte;
+  return `<h2>${esc(f.titel)}</h2>${f.kern ? `<p class="kern">${z(f.kern)}</p>` : ''}
+    ${v || punkte ? `<div class="folie ${v && punkte && !breit ? 'zwei' : ''}">${v}${punkte ? `<div class="punkte">${punkte}</div>` : ''}</div>` : ''}
+    ${kacheln ? `<div class="kacheln">${kacheln}</div>` : ''}
+    ${f.tabelle ? `<div class="text">${md(f.tabelle, q)}</div>` : ''}
+    ${f.text ? `<div class="text">${md(f.text, q)}</div>` : ''}
+    ${f.merksatz ? `<div class="merke">${sternIcon('#FFC531', 20)}<div>${z(f.merksatz)}</div></div>` : ''}`;
+}
+
+/* Diagramme als SVG: art "balken" (gruppiert, senkrecht), "linie", "hbalken" (waagerecht, Rangliste). */
+function diagrammSvg(d) {
+  const W = 720, H = d.art === 'hbalken' ? 40 + d.kategorien.length * 34 : 300, R = d.reihen || [];
+  const fmt = v => Number(v).toLocaleString('de-DE', {maximumFractionDigits: d.nachkomma ?? 0});
+  const leg = R.length > 1 ? R.map((r, i) => `<g transform="translate(${70 + i * 150},14)"><rect width="12" height="12" rx="3" fill="${farbe(r.farbe)}"/><text x="18" y="11" class="dl">${esc(r.name)}</text></g>`).join('') : '';
+  if (d.art === 'hbalken') {
+    const max = d.max || Math.max(...R[0].werte);
+    const x0 = 170, bw = W - x0 - 70;
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.titel || 'Diagramm')}">${d.kategorien.map((k, i) => {
+      const y = 16 + i * 34, w = Math.max(2, R[0].werte[i] / max * bw), f = d.hervorheben && d.hervorheben.includes(k) ? farbe(d.hervorhebFarbe || 'gold') : farbe(R[0].farbe);
+      return `<text x="${x0 - 10}" y="${y + 17}" text-anchor="end" class="dk">${esc(k)}</text><rect x="${x0}" y="${y}" width="${w}" height="24" rx="5" fill="${f}"/><text x="${x0 + w + 8}" y="${y + 17}" class="dw">${fmt(R[0].werte[i])}${esc(d.einheit || '')}</text>`;
+    }).join('')}</svg>`;
+  }
+  const alle = R.flatMap(r => r.werte).filter(v => v != null);
+  const lo = d.min ?? Math.min(0, ...alle), hi = d.max ?? Math.max(...alle) * 1.08;
+  const x0 = 64, x1 = W - 16, y0 = 262, y1 = 34, n = d.kategorien.length;
+  const y = v => y0 - (v - lo) / (hi - lo) * (y0 - y1);
+  const ticks = [...Array(5)].map((_, i) => lo + (hi - lo) * i / 4);
+  let g = ticks.map(t => `<line x1="${x0}" x2="${x1}" y1="${y(t)}" y2="${y(t)}" class="dg"/><text x="${x0 - 8}" y="${y(t) + 4}" text-anchor="end" class="dl">${fmt(t)}</text>`).join('');
+  const schritt = (x1 - x0) / n, jedes = Math.ceil(n / 12);
+  g += d.kategorien.map((k, i) => i % jedes ? '' : `<text x="${x0 + schritt * (i + .5)}" y="${y0 + 20}" text-anchor="middle" class="dl">${esc(k)}</text>`).join('');
+  if (d.art === 'linie') {
+    g += R.map(r => { const pts = r.werte.map((v, i) => v == null ? null : [x0 + schritt * (i + .5), y(v)]).filter(Boolean);
+      return `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${farbe(r.farbe)}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${pts.length < 30 ? pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${farbe(r.farbe)}"/>`).join('') : ''}`; }).join('');
+  } else {
+    const bw = Math.min(34, schritt * .8 / R.length);
+    g += R.map((r, j) => r.werte.map((v, i) => { if (v == null) return '';
+      const x = x0 + schritt * (i + .5) - bw * R.length / 2 + j * bw, top = Math.min(y(v), y(Math.max(lo, 0))), h = Math.abs(y(v) - y(Math.max(lo, 0)));
+      return `<rect x="${x + 1}" y="${top}" width="${bw - 2}" height="${Math.max(1, h)}" rx="3" fill="${farbe(r.farbe)}"/>`; }).join('')).join('');
+  }
+  if (d.markierung) { const m = d.markierung, i = d.kategorien.indexOf(m.bei);
+    if (i >= 0) g += `<rect x="${x0 + schritt * i}" y="${y1 - 6}" width="${schritt}" height="${y0 - y1 + 6}" fill="#FF5A3C" opacity=".10" rx="6"/><text x="${x0 + schritt * (i + .5)}" y="${y1 + 8}" text-anchor="middle" class="dm">${esc(m.text)}</text>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.titel || 'Diagramm')}">${leg}${d.einheit ? `<text x="${x0 - 8}" y="${y1 - 12}" text-anchor="end" class="dl">${esc(d.einheit)}</text>` : ''}${g}</svg>`;
 }
