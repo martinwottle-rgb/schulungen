@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1124">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Schulungen">
+<title>Schulungen</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="kopf" id="kopf">
+  <a class="marke" href="#/"><img src="logo.svg" alt="" width="34" height="34"><span>Schulungen</span></a>
+  <nav class="hauptnav" id="hauptnav">
+    <a href="#/" data-nav="bibliothek">Bibliothek</a>
+    <a href="#/abzeichen" data-nav="abzeichen">Abzeichen</a>
+    <a href="#/wiederholen" data-nav="wiederholen">Wiederholen</a>
+    <a href="#/bestellen" data-nav="bestellen">Bestellen</a>
+  </nav>
+  <div class="ich" id="ich"></div>
+</header>
+<main id="inhalt" tabindex="-1"></main>
+<nav class="tableiste" id="tableiste" aria-label="Hauptnavigation">
+  <a href="#/" data-nav="bibliothek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5v16H4zM10.5 4h4v16h-4zM16 5l3.6-1 3 14.6-3.6 1z" fill="currentColor"/></svg>Bibliothek</a>
+  <a href="#/abzeichen" data-nav="abzeichen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 14l-2 8 6-3 6 3-2-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>Abzeichen</a>
+  <a href="#/wiederholen" data-nav="wiederholen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Wiederholen</a>
+  <a href="#/bestellen" data-nav="bestellen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Bestellen</a>
+</nav>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="abgleich.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

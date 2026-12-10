@@ -1,0 +1,14 @@
+{
+  "name": "Schulungen",
+  "short_name": "Schulungen",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0E1124",
+  "theme_color": "#0E1124",
+  "lang": "de",
+  "icons": [
+    {"src": "logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}
+  ]
+}

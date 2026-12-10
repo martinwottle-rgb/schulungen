@@ -1,0 +1,725 @@
+/* Schulungen: Lern-App (reines JS, kein Build). Daten: /api/kurse, /api/kurs/<id>, /api/fortschritt, /api/bestellungen */
+'use strict';
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/* ---------- Ränge und Abzeichen ---------- */
+const RAENGE = [
+  {name: 'Kakaobohne', ab: 0}, {name: 'Kakaonib', ab: 50}, {name: 'Tafelmeister', ab: 120},
+  {name: 'Chocolatier', ab: 250}, {name: 'Großmeister', ab: 400},
+];
+
+const ABZEICHEN = [
+  {id: 'erstes', t: 'Erster Bissen', m: 'Das erste Kapitel abgeschlossen', farbe: '#8C5636', pruef: s => s.durchlaeufe >= 1},
+  {id: 'drei', t: 'Volle Tafel', m: 'Ein Kapitel mit 3 Sternen', farbe: '#E09A00', pruef: s => s.voll >= 1},
+  {id: 'zehnvoll', t: 'Perfektionist', m: '10 Kapitel mit 3 Sternen', farbe: '#FFC531', pruef: s => s.voll >= 10},
+  {id: 'kurs', t: 'Themenwelt durch', m: 'Alle Kapitel einer Themenwelt geschafft', farbe: '#2BD9A8', pruef: s => s.kurseDurch >= 1},
+  {id: 'kursvoll', t: 'Meister der Welt', m: 'Eine Themenwelt komplett mit 3 Sternen', farbe: '#21B88E', pruef: s => s.kurseVoll >= 1},
+  {id: 'drei5', t: 'Fünf volle Tafeln', m: '5 Kapitel mit 3 Sternen', farbe: '#FF5A3C', pruef: s => s.voll >= 5},
+  {id: 'zwei', t: 'Zwei Welten', m: 'In zwei Themenwelten mindestens ein Kapitel geschafft', farbe: '#ED1C24', pruef: s => s.welten >= 2},
+  {id: 'fragen100', t: 'Hundert Antworten', m: '100 Quizfragen richtig beantwortet', farbe: '#B3121A', pruef: s => s.richtigGesamt >= 100},
+  {id: 'fleiss', t: 'Fleißig', m: '25 Kapitel-Durchläufe', farbe: '#38B6FF', pruef: s => s.durchlaeufe >= 25},
+  {id: 'fehler', t: 'Fehlerjäger', m: '20 falsche Fragen später richtig beantwortet', farbe: '#7F77DD', pruef: s => s.nachgeholt >= 20},
+  {id: 'bestellt', t: 'Wissensdurst', m: 'Die erste Schulung bestellt', farbe: '#D4537E', pruef: s => s.bestellt >= 1},
+];
+
+/* ---------- Grafiken ---------- */
+const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="gChoc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8C5636"/><stop offset="1" stop-color="#5A3220"/></linearGradient>
+<linearGradient id="gChocD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A3220"/><stop offset="1" stop-color="#3A1E10"/></linearGradient>
+<linearGradient id="gRot" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF3B3B"/><stop offset="1" stop-color="#C0121A"/></linearGradient>
+<linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE07A"/><stop offset="1" stop-color="#F2A900"/></linearGradient>
+<linearGradient id="gSilber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9EDF5"/><stop offset="1" stop-color="#9BA3B8"/></linearGradient>
+<path id="pStern" d="M0,-10 L2.9,-3.9 9.5,-3.1 4.6,1.5 5.9,8.1 0,4.8 -5.9,8.1 -4.6,1.5 -9.5,-3.1 -2.9,-3.9Z"/>
+<path id="pSchild" d="M32 2 L60 12 V36 C60 52 48 63 32 68 C16 63 4 52 4 36 V12Z"/>
+</defs></svg>`;
+
+const sternIcon = (f = '#FFC531', g = 18) => `<svg width="${g}" height="${g}" viewBox="-11 -11 22 22" aria-hidden="true"><use href="#pStern" fill="${f}"/></svg>`;
+const flamme = (g = 18) => `<svg width="${g}" height="${g}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#FF5A3C"/></svg>`;
+
+const tafel = (z = 3, s = 3) => {
+  let r = '';
+  const w = 84 / s, h = 56 / z;
+  for (let y = 0; y < z; y++) for (let x = 0; x < s; x++)
+    r += `<rect x="${-42 + x * w + 2}" y="${-28 + y * h + 2}" width="${w - 4}" height="${h - 4}" rx="3"/>`;
+  return r;
+};
+
+function rangBild(i, zu) {
+  if (zu) return `<svg viewBox="0 0 64 70" aria-hidden="true"><use href="#pSchild" fill="#262C55"/><rect x="22" y="32" width="20" height="16" rx="3" fill="#59628F"/><path d="M26 32v-5a6 6 0 0 1 12 0v5" fill="none" stroke="#59628F" stroke-width="3"/></svg>`;
+  const innen = [
+    `<ellipse cx="32" cy="35" rx="13" ry="18" fill="#8C5636"/><path d="M32 19V51" stroke="#5A3220" stroke-width="2"/><path d="M24 26q8 9 0 18M40 26q-8 9 0 18" stroke="#5A3220" stroke-width="1.5" fill="none"/>`,
+    `<g fill="#C88B5C"><path d="M20 28l8-5 5 8-8 5z"/><path d="M36 22l9 2-2 9-9-2z"/><path d="M25 40l9-2 2 9-9 2z"/><path d="M39 37l7 5-5 7-7-5z"/></g>`,
+    `<g transform="translate(32,35) rotate(-8) scale(.38)" fill="url(#gChocD)" stroke="#A06C48" stroke-width="2"><rect x="-44" y="-30" width="88" height="60" rx="8" fill="url(#gChoc)"/>${tafel(3, 3)}</g>`,
+    `<g transform="translate(32,36)"><path d="M-14 -2a14 14 0 0 0 28 0z" fill="url(#gChoc)"/><path d="M-14 -2q14 -14 28 0" fill="#5A3220"/><path d="M-9 -6q3 -5 6 0q3 -5 6 0q3 -5 6 0" stroke="#FFE07A" stroke-width="2" fill="none"/></g>`,
+    `<g transform="translate(32,35)"><path d="M-16 6l4-16 7 9 5-13 5 13 7-9 4 16z" fill="url(#gGold)"/><rect x="-16" y="6" width="32" height="6" rx="2" fill="#E09A00"/></g>`,
+  ][i];
+  const grund = ['#4A3424', '#5A3A26', 'url(#gRot)', '#7A1E4A', '#3A2E7A'][i];
+  return `<svg viewBox="0 0 64 70" aria-hidden="true"><use href="#pSchild" fill="${grund}"/><path d="M32 6L56 14.5V36C56 49.5 46 59 32 63.5 18 59 8 49.5 8 36V14.5Z" fill="none" stroke="${i >= 2 ? '#FFD27A' : '#A9744C'}" stroke-width="1.5"/>${innen}${i >= 2 ? '<path d="M8 50Q32 44 56 50L54 57Q32 51 10 57Z" fill="#FFC531"/>' : ''}</svg>`;
+}
+
+const MOTIVE = {
+  tafel: {grund: 'linear-gradient(135deg,#6B3E26,#2A140A)', svg: `<svg width="150" height="104" viewBox="0 0 150 104" aria-hidden="true"><g transform="translate(72,54) rotate(-10)"><rect x="-50" y="-30" width="100" height="66" rx="8" fill="#2A140A"/><g fill="url(#gChocD)" stroke="#A06C48" stroke-width="1"><rect x="-50" y="-34" width="100" height="66" rx="8" fill="url(#gChoc)"/>${tafel(3, 3).replace(/-42/g, '-46')}</g></g><g transform="translate(122,26) rotate(12)"><rect x="-13" y="-10" width="26" height="22" rx="4" fill="#2A140A"/><rect x="-13" y="-13" width="26" height="22" rx="4" fill="url(#gChoc)" stroke="#B07850"/><use href="#pStern" transform="translate(0,-2) scale(.75)" fill="url(#gGold)"/></g></svg>`},
+  kutter: {grund: 'linear-gradient(135deg,#B3121A,#4A0A10)', svg: `<svg width="140" height="100" viewBox="0 0 140 100" aria-hidden="true"><ellipse cx="70" cy="76" rx="52" ry="12" fill="#2A0508" opacity=".5"/><path d="M18 52a52 18 0 0 0 104 0v-8H18z" fill="url(#gSilber)"/><ellipse cx="70" cy="44" rx="52" ry="18" fill="#D8DEE9"/><ellipse cx="70" cy="44" rx="40" ry="12" fill="#7B8496"/><ellipse cx="70" cy="44" rx="11" ry="4" fill="#C4CBD8"/><path d="M70 44l30-12 4 3-30 11z" fill="#F3F5FA"/><path d="M70 44l-28 10-3-3 29-9z" fill="#F3F5FA"/></svg>`},
+  nuss: {grund: 'linear-gradient(135deg,#1C6B5A,#0A2A26)', svg: `<svg width="140" height="100" viewBox="0 0 140 100" aria-hidden="true"><path d="M30 74c-8-30 20-52 40-36 20-16 48 6 40 36z" fill="#C98B4E"/><path d="M38 70c-4-20 14-34 32-22 18-12 36 2 32 22z" fill="#E7B27A"/><path d="M70 40v32" stroke="#A86A34" stroke-width="2"/><circle cx="104" cy="30" r="12" fill="#8C5636"/><circle cx="100" cy="26" r="3" fill="#B07850"/></svg>`},
+  gummi: {grund: 'linear-gradient(135deg,#7A1E4A,#2A0A1C)', svg: `<svg width="140" height="100" viewBox="0 0 140 100" aria-hidden="true"><g opacity=".95"><path d="M40 78c-14 0-16-20-6-34 8-12 20-12 28 0 10 14 8 34-6 34z" fill="#FF4D6D"/><path d="M84 80c-14 0-16-22-4-36 8-10 18-10 26 0 12 14 10 36-4 36z" fill="#FFC531"/><path d="M62 52c-10 0-12-16-4-26 6-8 14-8 20 0 8 10 6 26-4 26z" fill="#2BD9A8"/></g><path d="M36 50q4-6 10-6M80 52q4-6 10-6M58 32q3-5 8-5" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55" fill="none"/></svg>`},
+  mischer: {grund: 'linear-gradient(135deg,#16304A,#0A1424)', svg: `<svg width="140" height="100" viewBox="0 0 140 100" aria-hidden="true"><path d="M24 34h92v30a46 22 0 0 1-92 0z" fill="url(#gSilber)"/><ellipse cx="70" cy="34" rx="46" ry="12" fill="#D8DEE9"/><ellipse cx="70" cy="34" rx="36" ry="8" fill="#5A6478"/><path d="M40 34c10-6 20 6 30 0s20 6 30 0" stroke="#F3F5FA" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`},
+  start: {grund: 'linear-gradient(135deg,#2A3266,#121633)', svg: `<svg width="96" height="96" viewBox="0 0 120 120" aria-hidden="true"><use href="#logoB"/></svg>`},
+};
+const motiv = m => MOTIVE[m] || MOTIVE.tafel;
+
+const LOGO_SYMBOL = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logoB" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="url(#gRot)"/><g transform="translate(60,64) rotate(-12)"><rect x="-38" y="-34" width="76" height="70" rx="9" fill="#3A1E10"/><rect x="-38" y="-38" width="76" height="70" rx="9" fill="url(#gChoc)"/><g fill="url(#gChocD)" stroke="#9B6542" stroke-width="1.2"><rect x="-33" y="-33" width="20" height="18" rx="3.5"/><rect x="-10" y="-33" width="20" height="18" rx="3.5"/><rect x="-33" y="-12" width="20" height="18" rx="3.5"/><rect x="-10" y="-12" width="20" height="18" rx="3.5"/><rect x="13" y="-12" width="20" height="18" rx="3.5"/><rect x="-33" y="9" width="20" height="18" rx="3.5"/><rect x="-10" y="9" width="20" height="18" rx="3.5"/><rect x="13" y="9" width="20" height="18" rx="3.5"/></g><rect x="13" y="-33" width="20" height="18" rx="3.5" fill="#2A140A" opacity=".55"/></g><g transform="translate(86,30) rotate(10)"><rect x="-15" y="-12" width="30" height="27" rx="5" fill="#3A1E10"/><rect x="-15" y="-15" width="30" height="27" rx="5" fill="url(#gChoc)" stroke="#B07850" stroke-width="1.4"/><use href="#pStern" transform="translate(0,-1.5) scale(.95)" fill="url(#gGold)"/></g></symbol></svg>`;
+
+function abzeichenBild(a, offen) {
+  const f = offen ? a.farbe : '#3A4270';
+  return `<svg viewBox="0 0 80 80" aria-hidden="true"><path d="M26 50l-8 26 12-6 6 10 6-22z" fill="${offen ? '#B3121A' : '#2C3463'}"/><path d="M54 50l8 26-12-6-6 10-6-22z" fill="${offen ? '#ED1C24' : '#2C3463'}"/><circle cx="40" cy="36" r="27" fill="${f}"/><circle cx="40" cy="36" r="21" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2.5"/><use href="#pStern" transform="translate(40,37) scale(1.3)" fill="${offen ? '#fff' : '#59628F'}"/></svg>`;
+}
+
+/* ---------- Zustand ---------- */
+const Z = {kurse: [], kurs: {}, fp: null, bestellungen: [], filter: 'Alle'};
+
+const leererFortschritt = () => ({v: 2, kapitel: {}, falsch: {}, geloest: {}, zaehler: {}, bestellungen: [], zuletzt: null});
+
+/* Gerätekennung: Zähler werden je Gerät geführt, damit der Abgleich sie nicht doppelt zählt. */
+const GERAET = localStorage.getItem('schulungen.geraet') || (() => {
+  const g = Math.random().toString(36).slice(2, 10); localStorage.setItem('schulungen.geraet', g); return g; })();
+const zaehler = () => (Z.fp.zaehler[GERAET] = Z.fp.zaehler[GERAET] || {nachgeholt: 0, richtig: 0});
+const summe = f => Object.values(Z.fp.zaehler || {}).reduce((a, z) => a + (z[f] || 0), 0);
+
+/* Alte Speicherform (v1) in die neue übernehmen. */
+function aufbereiten(fp) {
+  if (!fp || !fp.kapitel) return leererFortschritt();
+  fp = Object.assign(leererFortschritt(), fp);
+  if ((fp.v || 1) < 2) {
+    fp.zaehler = {[GERAET]: {nachgeholt: fp.nachgeholt || 0, richtig: fp.richtigGesamt || 0}};
+    delete fp.nachgeholt; delete fp.richtigGesamt; delete fp.tage; delete fp.nacht; fp.v = 2;
+  }
+  return fp;
+}
+
+async function api(pfad, opt) {
+  const r = await fetch(pfad, opt);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).fehler || r.statusText);
+  return r.json();
+}
+
+async function fortschrittLaden() {
+  let lokal = null;
+  try { lokal = JSON.parse(localStorage.getItem('schulungen.fp') || 'null'); } catch {}
+  try {
+    const srv = await api('/api/fortschritt');
+    Z.fp = aufbereiten((srv && srv.kapitel) ? Abgleich.vereinen(srv, lokal || {}) : lokal);
+  } catch { Z.fp = aufbereiten(lokal); }
+}
+
+let speichernTimer;
+function speichern(ohneAbgleich) {
+  localStorage.setItem('schulungen.fp', JSON.stringify(Z.fp));
+  clearTimeout(speichernTimer);
+  speichernTimer = setTimeout(() => {
+    if (Z.modus === 'laptop') api('/api/fortschritt', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Z.fp)})
+      .catch(() => toast('Fortschritt nur lokal gespeichert'));
+    if (!ohneAbgleich) abgleichBald();
+  }, 300);
+}
+
+/* ---------- Abgleich ---------- */
+let abgleichTimer, abgleichLaeuft = false;
+Z.abgleich = {zuletzt: localStorage.getItem('schulungen.abgleichZuletzt') || '', fehler: ''};
+function abgleichBald() { clearTimeout(abgleichTimer); abgleichTimer = setTimeout(abgleichen, 1500); }
+
+const kursKopf = k => Object.assign({}, k, {kapitel: (k.kapitel || []).map(c => ({id: c.id, titel: c.titel, dauer: c.dauer || 0,
+  fragen: (c.abschnitte || []).filter(a => a.typ === 'quiz').reduce((n, a) => n + a.fragen.length, 0)}))});
+
+function kurseUebernehmen(paket) {
+  if (!paket || !paket.kurse) return;
+  Z.kurs = {};
+  paket.kurse.forEach(k => { Z.kurs[k.id] = k; });
+  Z.kurse = paket.kurse.map(kursKopf).sort((a, b) => ((a.reihenfolge || 50) - (b.reihenfolge || 50)) || String(a.titel).localeCompare(b.titel));
+  Z.kurseStand = paket.stand || '';
+}
+
+async function abgleichen(sichtbar) {
+  const e = Abgleich.laden();
+  if (!e || abgleichLaeuft) return false;
+  abgleichLaeuft = true;
+  try {
+    if (Z.modus === 'laptop') {
+      const voll = await Promise.all(Z.kurse.map(k => api(`/api/kurs/${encodeURIComponent(k.id)}`)));
+      await Abgleich.kurseHochladen(e, voll);
+      Z.fp.bestellungen = Abgleich.vereinen({bestellungen: Z.fp.bestellungen}, {bestellungen: Z.bestellungen}).bestellungen;
+    }
+    const vorher = JSON.stringify(Z.fp);
+    Z.fp = aufbereiten(Abgleich.vereinen(Z.fp, await Abgleich.fortschritt(e, Z.fp)));
+    if (Z.modus === 'laptop') {
+      for (const b of Z.fp.bestellungen) await api('/api/bestellungen', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}).catch(() => {});
+      Z.bestellungen = await api('/api/bestellungen').catch(() => Z.bestellungen);
+    } else {
+      const paket = await Abgleich.kurseHolen(e);
+      if (paket && paket.stand !== Z.kurseStand) { kurseUebernehmen(paket); await paketMerken(paket); }
+      Z.bestellungen = Z.fp.bestellungen;
+    }
+    speichern(true);
+    Z.abgleich = {zuletzt: new Date().toISOString(), fehler: ''};
+    localStorage.setItem('schulungen.abgleichZuletzt', Z.abgleich.zuletzt);
+    if (!L && (sichtbar || JSON.stringify(Z.fp) !== vorher)) { kopfAktualisieren(); route(); }
+    return true;
+  } catch (err) {
+    Z.abgleich.fehler = err.message;
+    if (sichtbar) toast(err.message);
+    return false;
+  } finally { abgleichLaeuft = false; }
+}
+
+/* Kurse auf dem iPhone offline vorhalten (Cache Storage verträgt größere Mengen als localStorage). */
+async function paketMerken(p) { try { const c = await caches.open('schulungen-kurse'); await c.put('kurse.json', new Response(JSON.stringify(p))); } catch {} }
+async function paketLaden() { try { const c = await caches.open('schulungen-kurse'); const r = await c.match('kurse.json'); return r ? r.json() : null; } catch { return null; } }
+
+/* ---------- Kennzahlen ---------- */
+const schluessel = (k, c) => `${k}/${c}`;
+const sterneVon = (k, c) => (Z.fp.kapitel[schluessel(k, c)] || {}).sterne || 0;
+
+function statistik() {
+  const eintraege = Object.values(Z.fp.kapitel);
+  const s = {
+    sterne: eintraege.reduce((a, e) => a + (e.sterne || 0), 0),
+    durchlaeufe: eintraege.reduce((a, e) => a + (e.versuche || 0), 0),
+    geschafft: eintraege.filter(e => e.sterne > 0).length,
+    voll: eintraege.filter(e => e.sterne === 3).length,
+    nachgeholt: summe('nachgeholt'), richtigGesamt: summe('richtig'),
+    welten: new Set(Object.keys(Z.fp.kapitel).filter(k => Z.fp.kapitel[k].sterne > 0).map(k => k.split('/')[0])).size,
+    bestellt: Z.bestellungen.length, kurseDurch: 0, kurseVoll: 0,
+    kapitelGesamt: 0,
+  };
+  for (const k of Z.kurse) {
+    const kap = k.kapitel || [];
+    s.kapitelGesamt += kap.length;
+    if (kap.length && (k.status || 'fertig') === 'fertig') {
+      if (kap.every(c => sterneVon(k.id, c.id) > 0)) s.kurseDurch++;
+      if (kap.every(c => sterneVon(k.id, c.id) === 3)) s.kurseVoll++;
+    }
+  }
+  return s;
+}
+
+function rangInfo(sterne) {
+  let i = 0;
+  RAENGE.forEach((r, j) => { if (sterne >= r.ab) i = j; });
+  const naechst = RAENGE[i + 1];
+  return {i, rang: RAENGE[i], naechst, fehlt: naechst ? naechst.ab - sterne : 0};
+}
+
+const sterneText = n => `<span class="sterne" aria-label="${n} von 3 Sternen">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
+
+/* ---------- Rahmen ---------- */
+function kopfAktualisieren() {
+  const s = statistik();
+  $('#ich').innerHTML = `<span class="stern" title="Sterne">${sternIcon('#FFC531', 17)}${s.sterne}</span><a href="#/einstellungen" class="zahnrad" aria-label="Abgleich und Einstellungen"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>`;
+}
+
+function navMarkieren(name) {
+  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('an', a.dataset.nav === name));
+}
+
+function toast(t) {
+  const el = $('#toast');
+  el.textContent = t; el.classList.add('da');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('da'), 2600);
+}
+
+/* ---------- Bibliothek ---------- */
+function ansichtBibliothek() {
+  navMarkieren('bibliothek');
+  const s = statistik();
+  const r = rangInfo(s.sterne);
+  const anteil = j => {
+    const a = RAENGE[j].ab, b = RAENGE[j + 1] ? RAENGE[j + 1].ab : a + 200;
+    return Math.max(0, Math.min(1, (s.sterne - a) / (b - a)));
+  };
+
+  // Weiterlernen: zuletzt bearbeitetes Kurs/Kapitel, sonst erstes offenes
+  let weiter = null;
+  if (Z.fp.zuletzt) {
+    const [kid] = Z.fp.zuletzt.split('/');
+    const k = Z.kurse.find(x => x.id === kid);
+    if (k) {
+      const offen = k.kapitel.find(c => sterneVon(k.id, c.id) === 0) || k.kapitel.find(c => sterneVon(k.id, c.id) < 3);
+      if (offen) weiter = {k, c: offen};
+    }
+  }
+  if (!weiter) for (const k of Z.kurse) {
+    const c = k.kapitel.find(c => sterneVon(k.id, c.id) === 0);
+    if (c) { weiter = {k, c}; break; }
+  }
+
+  const faellig = [];
+  for (const k of Z.kurse) for (const c of k.kapitel) {
+    const st = sterneVon(k.id, c.id);
+    if (st > 0 && st < 3) faellig.push({k, c, st});
+  }
+
+  const kats = ['Alle', ...new Set(Z.kurse.map(k => k.kategorie).filter(Boolean)), 'Begonnen'];
+  const sichtbar = Z.kurse.filter(k => Z.filter === 'Alle' ? true
+    : Z.filter === 'Begonnen' ? k.kapitel.some(c => sterneVon(k.id, c.id) > 0) : k.kategorie === Z.filter);
+  const offeneBest = Z.bestellungen.filter(b => b.status === 'offen' || b.status === 'in Arbeit');
+
+  $('#inhalt').innerHTML = `
+  <section class="raenge" aria-label="Dein Rang">
+    <div class="rangreihe">${RAENGE.map((x, j) => `<div class="rang ${j === r.i ? 'akt' : ''} ${j > r.i ? 'zu' : ''}">${rangBild(j, j > r.i)}${esc(x.name)}</div>`).join('')}</div>
+    <div class="rangbalken">${RAENGE.map((x, j) => `<i><b style="width:${anteil(j) * 100}%"></b></i>`).join('')}</div>
+    <div class="rangmarken">${RAENGE.map((x, j) => j === r.i ? `<span><span class="akt">${s.sterne} ★</span></span>` : `<span>${x.ab}</span>`).join('')}</div>
+  </section>
+
+  <section class="raster">
+    <div class="kachel weiter">
+      ${weiter ? `<div class="lbl">Weiterlernen</div>
+        <h3>${esc(weiter.k.titel)} · Kapitel ${weiter.k.kapitel.indexOf(weiter.c) + 1}<br>${esc(weiter.c.titel)}</h3>
+        <p>${weiter.c.dauer ? `${weiter.c.dauer} Minuten` : ''}${weiter.c.fragen ? ` · ${weiter.c.fragen} Quizfragen` : ''}</p>
+        <div class="knoepfe"><a class="knopf" href="#/kapitel/${weiter.k.id}/${weiter.c.id}">Weiter ▸</a><a class="knopf zweit" href="#/kurs/${weiter.k.id}">Kapitel wählen</a></div>`
+      : `<div class="lbl">Los geht's</div><h3>Was willst du als Nächstes lernen?</h3>
+        <p>Bestelle eine Schulung, zum Beispiel „Fruchtgummi“ oder „Kugelmühlen“. Claude recherchiert und baut die Kapitel nach und nach.</p>
+        <div class="knoepfe"><a class="knopf" href="#/bestellen">Schulung bestellen</a></div>`}
+    </div>
+    <div class="zahlen">
+      <div class="kachel zahl"><div class="k"><div class="ico" style="background:#3A3115">${sternIcon()}</div>Sterne</div><div class="v">${s.sterne}</div></div>
+      <div class="kachel zahl"><div class="k"><div class="ico" style="background:#3A1A1A"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 4h5v16H4zM10.5 4h4v16h-4zM16 5l3.6-1 3 14.6-3.6 1z" fill="#FF5A3C"/></svg></div>Themenwelten</div><div class="v">${s.welten}<small> / ${Z.kurse.length}</small></div></div>
+      <div class="kachel zahl"><div class="k"><div class="ico" style="background:#123A33"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M5 12l4 4 10-10" stroke="#2BD9A8" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>Kapitel</div><div class="v">${s.geschafft}<small> / ${s.kapitelGesamt}</small></div></div>
+      <div class="kachel zahl"><div class="k"><div class="ico" style="background:#16304A"><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6" fill="none" stroke="#38B6FF" stroke-width="2.4"/><path d="M8 14l-2 8 6-3 6 3-2-8" fill="none" stroke="#38B6FF" stroke-width="2.4" stroke-linejoin="round"/></svg></div>Abzeichen</div><div class="v">${ABZEICHEN.filter(a => a.pruef(s)).length}<small> / ${ABZEICHEN.length}</small></div></div>
+    </div>
+    <div class="kachel faellig">
+      <div class="z"><b style="font-size:15px;font-weight:700">Sterne nachholen</b><span style="color:var(--muted);font-size:12.5px">${faellig.length} Kapitel</span></div>
+      ${faellig.length ? faellig.slice(0, 4).map(f => `<a class="z" href="#/kapitel/${f.k.id}/${f.c.id}"><span>${esc(f.c.titel)}</span>${sterneText(f.st)}</a>`).join('')
+        : `<p class="leer">Hier landen Kapitel mit 1 oder 2 Sternen. Wiederhole sie, um alle 3 zu holen.</p>`}
+      <a class="knopf zweit" style="margin-top:auto" href="#/wiederholen">Wiederholen</a>
+    </div>
+  </section>
+
+  <div class="bibkopf"><h2>Deine Bibliothek</h2>
+    <div class="filter" role="tablist">${kats.map(k => `<button class="chip ${k === Z.filter ? 'an' : ''}" data-filter="${esc(k)}" role="tab" aria-selected="${k === Z.filter}">${esc(k)}</button>`).join('')}</div>
+  </div>
+  <section class="bib">
+    ${sichtbar.map(weltKarte).join('')}
+    <a class="welt bestellen" href="#/bestellen">
+      <div class="plus"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+      <div><div class="t">Neue Schulung bestellen</div>
+      <div class="m" style="margin-top:6px;line-height:1.45">${offeneBest.length ? `In Arbeit: ${offeneBest.map(b => esc(b.thema)).join(', ')}` : 'Thema eingeben, Claude baut die Kapitel.'}</div></div>
+    </a>
+  </section>`;
+
+  document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { Z.filter = b.dataset.filter; ansichtBibliothek(); });
+}
+
+function weltKarte(k) {
+  const m = motiv(k.motiv);
+  const n = k.kapitel.length;
+  const st = k.kapitel.reduce((a, c) => a + sterneVon(k.id, c.id), 0);
+  const fertig = k.kapitel.filter(c => sterneVon(k.id, c.id) > 0).length;
+  const geplant = k.kapitelGeplant && k.kapitelGeplant > n ? k.kapitelGeplant : n;
+  const inArbeit = (k.status || 'fertig') !== 'fertig';
+  return `<a class="welt" href="#/kurs/${k.id}">
+    <div class="bild" style="background:${m.grund}">${inArbeit ? `<span class="pille l">wächst noch</span>` : ''}<span class="pille">${geplant} Kapitel</span>${m.svg}</div>
+    <div class="koerper"><div class="t">${esc(k.titel)}</div>
+      <div class="m">${fertig ? `${fertig} von ${n} geschafft` : `${n} Kapitel bereit`}${inArbeit ? ` · ${geplant - n} folgen` : ''}</div>
+      <div class="fort"><i style="width:${n ? st / (n * 3) * 100 : 0}%"></i></div>
+      <div class="sterne" style="font-size:12.5px">★ ${st} / ${n * 3}</div></div></a>`;
+}
+
+/* ---------- Kursseite ---------- */
+async function ansichtKurs(kid) {
+  navMarkieren('bibliothek');
+  const k = await kursLaden(kid);
+  if (!k) return;
+  const m = motiv(k.motiv);
+  const n = k.kapitel.length;
+  const st = k.kapitel.reduce((a, c) => a + sterneVon(k.id, c.id), 0);
+  const min = k.kapitel.reduce((a, c) => a + (c.dauer || 0), 0);
+  const geplant = (k.geplant || []).slice(n);
+  $('#inhalt').innerHTML = `
+  <a class="zurueck" href="#/">‹ Bibliothek</a>
+  <section class="held" style="background:${m.grund}">
+    <div class="txt"><div class="lbl">${esc(k.kategorie || '')}</div><h1>${esc(k.titel)}</h1>
+      ${k.beschreibung ? `<p>${esc(k.beschreibung)}</p>` : ''}
+      <div class="werte"><span><b>${n}</b> Kapitel</span><span><b>${min}</b> Minuten</span><span><b>${st}</b> / ${n * 3} Sterne</span>${k.stand ? `<span>Stand ${esc(k.stand)}</span>` : ''}</div></div>
+    <div class="bild">${m.svg}</div>
+  </section>
+  <section class="kapliste">
+    ${k.kapitel.map((c, i) => {
+      const s = sterneVon(k.id, c.id);
+      const fr = c.abschnitte.filter(a => a.typ === 'quiz').reduce((a, q) => a + q.fragen.length, 0);
+      return `<a class="kap ${s ? 'fertig' : ''} ${s === 3 ? 'voll' : ''}" href="#/kapitel/${k.id}/${c.id}">
+        <div class="nr">${i + 1}</div><div><div class="t">${esc(c.titel)}</div><div class="m">${c.dauer || '?'} Min.${fr ? ` · ${fr} Fragen` : ''}${c.untertitel ? ` · ${esc(c.untertitel)}` : ''}</div></div>
+        <div class="rechts">${sterneText(s)}<span class="knopf ${s ? 'zweit' : ''}" style="padding:10px 16px;font-size:14px">${s ? (s === 3 ? 'Nochmal' : 'Sterne holen') : 'Start'}</span></div></a>`;
+    }).join('')}
+    ${geplant.map((t, i) => `<div class="kap geplant"><div class="nr">${n + i + 1}</div><div><div class="t">${esc(t)}</div><div class="m">wird erstellt</div></div></div>`).join('')}
+  </section>`;
+}
+
+async function kursLaden(kid) {
+  if (Z.kurs[kid]) return Z.kurs[kid];
+  if (Z.modus !== 'laptop') { $('#inhalt').innerHTML = `<p class="laden">Kurs nicht gefunden. <a href="#/">Zur Bibliothek</a></p>`; return null; }
+  try { return (Z.kurs[kid] = await api(`/api/kurs/${encodeURIComponent(kid)}`)); }
+  catch { $('#inhalt').innerHTML = `<p class="laden">Kurs nicht gefunden. <a href="#/">Zur Bibliothek</a></p>`; return null; }
+}
+
+/* ---------- Einfaches Markdown ---------- */
+function md(t, quellen) {
+  const inline = s => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/\[(\d+)\]/g, (x, n) => quellen && quellen.find(q => String(q.nr) === n) ? `<sup><a href="#" data-q="${n}">[${n}]</a></sup>` : x);
+  const zeilen = String(t || '').split('\n');
+  let html = '', liste = null, tabelle = [];
+  const tabelleSchliessen = () => {
+    if (!tabelle.length) return;
+    const zeile = z => z.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+    const kopf = zeile(tabelle[0]);
+    const rumpf = tabelle.slice(2).map(zeile);
+    html += `<table><thead><tr>${kopf.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rumpf.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    tabelle = [];
+  };
+  const listeSchliessen = () => { if (liste) { html += `</${liste}>`; liste = null; } };
+  let absatz = [];
+  const absatzSchliessen = () => { if (absatz.length) { html += `<p>${inline(absatz.join(' '))}</p>`; absatz = []; } };
+  for (const z of zeilen) {
+    const s = z.trim();
+    if (s.startsWith('|')) { absatzSchliessen(); listeSchliessen(); tabelle.push(s); continue; }
+    tabelleSchliessen();
+    if (!s) { absatzSchliessen(); listeSchliessen(); continue; }
+    let m;
+    if ((m = s.match(/^#{2,4}\s+(.*)/))) { absatzSchliessen(); listeSchliessen(); html += `<h3>${inline(m[1])}</h3>`; continue; }
+    if ((m = s.match(/^>\s*(.*)/))) { absatzSchliessen(); listeSchliessen(); html += `<div class="merke">${sternIcon('#FFC531', 20)}<div>${inline(m[1])}</div></div>`; continue; }
+    if ((m = s.match(/^[-*]\s+(.*)/)) || (m = s.match(/^\d+\.\s+(.*)/))) {
+      absatzSchliessen();
+      const typ = /^\d/.test(s) ? 'ol' : 'ul';
+      if (liste !== typ) { listeSchliessen(); html += `<${typ}>`; liste = typ; }
+      html += `<li>${inline(m[1])}</li>`; continue;
+    }
+    listeSchliessen(); absatz.push(s);
+  }
+  absatzSchliessen(); listeSchliessen(); tabelleSchliessen();
+  return html;
+}
+
+/* ---------- Lernen ---------- */
+let L = null;   // laufendes Kapitel
+
+function mischen(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+async function ansichtKapitel(kid, cid) {
+  const k = await kursLaden(kid);
+  if (!k) return;
+  const c = k.kapitel.find(x => x.id === cid);
+  if (!c) { location.hash = `#/kurs/${kid}`; return; }
+  // Schritte: Inhaltsabschnitte einzeln, Quizfragen einzeln
+  const schritte = [];
+  for (const a of c.abschnitte) {
+    if (a.typ === 'quiz') a.fragen.forEach((f, i) => schritte.push({typ: 'frage', f, qi: `${a.id || 'q'}-${i}`}));
+    else schritte.push(a);
+  }
+  L = {k, c, schritte, i: 0, richtig: 0, fragen: schritte.filter(s => s.typ === 'frage').length, falsch: []};
+  document.body.classList.add('lernen');
+  zeigeSchritt();
+}
+
+function lernRahmen(innen, fuss) {
+  const anteil = L.i / L.schritte.length;
+  $('#inhalt').innerHTML = `<div class="lern">
+    <div class="lernkopf"><button class="zu" aria-label="Kapitel verlassen" id="zu">✕</button>
+      <div class="schritte" role="progressbar" aria-valuenow="${Math.round(anteil * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(3, anteil * 100)}%"></i></div>
+      <span style="color:var(--gold);font-weight:700;white-space:nowrap">${sternIcon('#FFC531', 18)} ${L.richtig}/${L.fragen}</span></div>
+    <div class="blatt">${innen}</div>${fuss || ''}</div>`;
+  $('#zu').onclick = () => { if (L.i === 0 || confirm('Kapitel verlassen? Der Fortschritt in diesem Durchgang geht verloren.')) verlassen(); };
+}
+
+function verlassen() {
+  document.body.classList.remove('lernen');
+  $('.rueck')?.remove();
+  const kid = L.k.id; L = null;
+  location.hash = `#/kurs/${kid}`;
+}
+
+function zeigeSchritt() {
+  $('.rueck')?.remove();
+  window.scrollTo(0, 0);
+  if (L.i >= L.schritte.length) return kapitelEnde();
+  const s = L.schritte[L.i];
+  const kopf = `<div class="lerntitel">${esc(L.k.titel)} · Kapitel ${L.k.kapitel.indexOf(L.c) + 1}: ${esc(L.c.titel)}</div>`;
+  const weiterKnopf = `<div class="lernfuss"><button class="knopf" id="weiter">Weiter</button></div>`;
+  if (s.typ === 'frage') return zeigeFrage(s, kopf);
+  let innen = kopf + (s.titel ? `<h2>${esc(s.titel)}</h2>` : '');
+  if (s.typ === 'video') {
+    innen += `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.youtube)}?rel=0${s.start ? `&start=${+s.start}` : ''}" title="${esc(s.titel || 'Video')}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+      <div class="videoinfo">${s.kanal ? `YouTube · ${esc(s.kanal)}` : 'YouTube'}${s.hinweis ? ` · ${esc(s.hinweis)}` : ''}</div>`;
+    if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, L.c.quellen)}</div>`;
+  } else if (s.typ === 'text') {
+    innen += `<div class="text">${md(s.text, L.c.quellen)}</div>`;
+  } else if (s.typ === 'fakten') {
+    innen += `<div class="fakten">${(s.werte || []).map(w => `<div><b>${esc(w.wert)}</b><span>${esc(w.label)}</span></div>`).join('')}</div>`;
+    if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, L.c.quellen)}</div>`;
+  }
+  if (L.c.quellen && /\[\d+\]/.test(JSON.stringify(s))) innen += quellenBlock(L.c.quellen);
+  lernRahmen(innen, weiterKnopf);
+  $('#weiter').onclick = () => { L.i++; zeigeSchritt(); };
+  $('#weiter').focus({preventScroll: true});
+}
+
+function quellenBlock(q) {
+  return `<div class="quellen"><b>Quellen</b><br>${q.map(x => `<span id="q${x.nr}">[${x.nr}] ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.titel)}</a>` : esc(x.titel)}</span>`).join('<br>')}</div>`;
+}
+
+function zeigeFrage(s, kopf) {
+  const f = s.f;
+  const reihen = mischen(f.antworten.map((t, i) => ({t, i})));
+  const innen = `${kopf}<div class="frage"><h3>${esc(f.frage)}</h3>
+    <div class="antworten">${reihen.map((a, n) => `<button class="antwort" data-i="${a.i}"><kbd>${n + 1}</kbd><span>${esc(a.t)}</span></button>`).join('')}</div></div>`;
+  lernRahmen(innen, `<div class="lernfuss"><button class="knopf" id="pruefen" disabled>Prüfen</button></div>`);
+  let wahl = null;
+  const knoepfe = [...document.querySelectorAll('.antwort')];
+  knoepfe.forEach(b => b.onclick = () => {
+    knoepfe.forEach(x => x.classList.remove('gewaehlt'));
+    b.classList.add('gewaehlt'); wahl = +b.dataset.i; $('#pruefen').disabled = false;
+  });
+  const pruefen = () => {
+    if (wahl === null) return;
+    const ok = wahl === f.richtig;
+    knoepfe.forEach(b => { b.disabled = true; const i = +b.dataset.i;
+      if (i === f.richtig) b.classList.add('richtig'); else if (i === wahl) b.classList.add('falsch'); b.classList.remove('gewaehlt'); });
+    const key = `${L.k.id}/${L.c.id}/${s.qi}`;
+    if (ok) {
+      L.richtig++;
+      if (Z.fp.falsch[key]) { delete Z.fp.falsch[key]; Z.fp.geloest[key] = new Date().toISOString(); zaehler().nachgeholt++; }
+    } else {
+      Z.fp.falsch[key] = {frage: f.frage, kurs: L.k.id, kapitel: L.c.id, mal: ((Z.fp.falsch[key] || {}).mal || 0) + 1, t: new Date().toISOString()};
+    }
+    $('.lernfuss').remove();
+    const r = document.createElement('div');
+    r.className = `rueck ${ok ? 'ok' : 'nein'}`;
+    r.innerHTML = `<div class="info"><b>${ok ? ['Richtig!', 'Genau!', 'Stark!', 'Sitzt!'][Math.floor(Math.random() * 4)] : 'Nicht ganz.'}</b>
+      <p>${ok ? '' : `Richtig ist: <strong>${esc(f.antworten[f.richtig])}</strong>. `}${esc(f.erklaerung || '')}</p></div>
+      <button class="knopf ${ok ? 'gruen' : ''}" id="naechste">Weiter</button>`;
+    document.body.appendChild(r);
+    requestAnimationFrame(() => r.classList.add('da'));
+    $('#naechste').onclick = () => { L.i++; zeigeSchritt(); };
+    $('#naechste').focus({preventScroll: true});
+  };
+  $('#pruefen').onclick = pruefen;
+  L.tasten = e => {
+    if (!$('.antwort') || $('.antwort').disabled) return;
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= knoepfe.length) document.querySelectorAll('.antwort')[n - 1].click();
+    if (e.key === 'Enter' && wahl !== null) { e.preventDefault(); pruefen(); }
+  };
+}
+
+document.addEventListener('keydown', e => { if (L && L.tasten) L.tasten(e); });
+document.addEventListener('click', e => { const q = e.target.closest('[data-q]'); if (!q) return; e.preventDefault(); document.getElementById('q' + q.dataset.q)?.scrollIntoView({behavior: 'smooth', block: 'center'}); });
+
+function kapitelEnde() {
+  const anteil = L.fragen ? L.richtig / L.fragen : 1;
+  const sterne = anteil >= 1 ? 3 : anteil >= .8 ? 2 : anteil >= .5 ? 1 : 0;
+  const key = schluessel(L.k.id, L.c.id);
+  const alt = Z.fp.kapitel[key] || {sterne: 0, versuche: 0, bestAnteil: 0};
+  const neuBest = sterne > alt.sterne;
+  const vorher = ABZEICHEN.filter(a => a.pruef(statistik())).map(a => a.id);
+  Z.fp.kapitel[key] = {sterne: Math.max(alt.sterne, sterne), versuche: (alt.versuche || 0) + 1,
+    bestAnteil: Math.max(alt.bestAnteil || 0, anteil), zuletzt: new Date().toISOString()};
+  zaehler().richtig += L.richtig;
+  Z.fp.zuletzt = key;
+  speichern();
+  const neueAbz = ABZEICHEN.filter(a => a.pruef(statistik()) && !vorher.includes(a.id));
+  kopfAktualisieren();
+
+  const idx = L.k.kapitel.indexOf(L.c);
+  const naechstes = L.k.kapitel[idx + 1];
+  $('#inhalt').innerHTML = `<div class="lern"><div class="ende blatt">
+    <div class="endsterne">${[0, 1, 2].map(i => `<svg viewBox="-11 -11 22 22" class="${i < sterne ? 'an' : ''}" style="animation-delay:${.25 + i * .35}s"><use href="#pStern" fill="url(#gGold)"/></svg>`).join('')}</div>
+    <h2>${sterne === 3 ? 'Perfekt!' : sterne ? 'Kapitel geschafft!' : 'Noch einmal versuchen?'}</h2>
+    <p class="leer">${sterne === 3 ? 'Alle Fragen richtig.' : sterne ? `Wiederhole das Kapitel, um ${3 - sterne === 1 ? 'den dritten Stern' : 'alle 3 Sterne'} zu holen.` : 'Für den ersten Stern brauchst du mindestens die Hälfte richtig.'}${neuBest && alt.sterne ? ' Neuer Bestwert!' : ''}</p>
+    <div class="endwerte"><div><b>${L.richtig} / ${L.fragen}</b><span>richtig</span></div><div><b>${Math.round(anteil * 100)} %</b><span>Trefferquote</span></div><div><b>${Z.fp.kapitel[key].sterne} ★</b><span>Bestwert im Kapitel</span></div></div>
+    ${neueAbz.map(a => `<div class="kachel" style="display:flex;align-items:center;gap:14px;text-align:left"><div style="width:60px">${abzeichenBild(a, true)}</div><div><div class="lbl">Neues Abzeichen</div><b style="font-size:17px">${esc(a.t)}</b><div class="leer" style="font-size:13px">${esc(a.m)}</div></div></div>`).join('')}
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:10px">
+      ${sterne < 3 ? `<button class="knopf zweit" id="nochmal">Nochmal</button>` : ''}
+      ${naechstes ? `<a class="knopf" href="#/kapitel/${L.k.id}/${naechstes.id}">Nächstes Kapitel ▸</a>` : `<a class="knopf" href="#/kurs/${L.k.id}">Zur Übersicht</a>`}
+    </div></div></div>`;
+  if (sterne > 0) konfetti(sterne);
+  const nochmal = $('#nochmal');
+  if (nochmal) nochmal.onclick = () => ansichtKapitel(L.k.id, L.c.id);
+  document.body.classList.remove('lernen');
+}
+
+function konfetti(st) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div'); box.className = 'konfetti';
+  const farben = ['#ED1C24', '#FFC531', '#2BD9A8', '#38B6FF', '#FF5A3C', '#8C5636'];
+  for (let i = 0; i < 30 + st * 25; i++) {
+    const e = document.createElement('i');
+    e.style.left = Math.random() * 100 + 'vw';
+    e.style.background = farben[i % farben.length];
+    e.style.animationDuration = 1.8 + Math.random() * 1.8 + 's';
+    e.style.animationDelay = Math.random() * .6 + 's';
+    e.style.transform = `rotate(${Math.random() * 360}deg)`;
+    box.appendChild(e);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 4500);
+}
+
+/* ---------- Abzeichen ---------- */
+function ansichtAbzeichen() {
+  navMarkieren('abzeichen');
+  const s = statistik();
+  const r = rangInfo(s.sterne);
+  $('#inhalt').innerHTML = `
+  <div class="seitenkopf"><h1>Abzeichen und Ränge</h1><p>Du bist <b style="color:var(--text)">${esc(r.rang.name)}</b>${r.naechst ? `, noch ${r.fehlt} Sterne bis ${esc(r.naechst.name)}` : ', der höchste Rang'}. Sterne bekommst du in jedem Kapitel: halb richtig 1, ab 80 % 2, alles richtig 3.</p></div>
+  <div class="abz" style="margin-bottom:28px">${RAENGE.map((x, j) => `<div class="a ${j > r.i ? 'zu' : ''}">${rangBild(j, j > r.i)}<div class="t">${esc(x.name)}</div><div class="w">ab ${x.ab} ★</div></div>`).join('')}</div>
+  <h2 class="h2">Abzeichen</h2>
+  <div class="abz">${ABZEICHEN.map(a => { const o = a.pruef(s); return `<div class="a ${o ? '' : 'zu'}">${abzeichenBild(a, o)}<div class="t">${esc(a.t)}</div><div class="m">${esc(a.m)}</div>${o ? '<div class="w">erreicht</div>' : ''}</div>`; }).join('')}</div>`;
+}
+
+/* ---------- Wiederholen ---------- */
+function ansichtWiederholen() {
+  navMarkieren('wiederholen');
+  const offen = [];
+  for (const k of Z.kurse) for (const c of k.kapitel) {
+    const st = sterneVon(k.id, c.id);
+    if (st > 0 && st < 3) offen.push({k, c, st});
+  }
+  const falsch = Object.values(Z.fp.falsch);
+  const nachKapitel = {};
+  falsch.forEach(f => { const s = `${f.kurs}/${f.kapitel}`; nachKapitel[s] = (nachKapitel[s] || 0) + 1; });
+  const titel = s => { const [kid, cid] = s.split('/'); const k = Z.kurse.find(x => x.id === kid); const c = k && k.kapitel.find(x => x.id === cid); return {k, c}; };
+  $('#inhalt').innerHTML = `
+  <div class="seitenkopf"><h1>Wiederholen</h1><p>Hier holst du fehlende Sterne und übst Fragen, die du falsch beantwortet hast. Jedes Kapitel ist beliebig oft wiederholbar; es zählt dein Bestwert.</p></div>
+  <h2 class="h2">Fehlende Sterne</h2>
+  <div class="kapliste">${offen.length ? offen.map(o => `<a class="kap fertig" href="#/kapitel/${o.k.id}/${o.c.id}"><div class="nr">${o.k.kapitel.indexOf(o.c) + 1}</div><div><div class="t">${esc(o.c.titel)}</div><div class="m">${esc(o.k.titel)}</div></div><div class="rechts">${sterneText(o.st)}<span class="knopf" style="padding:10px 16px;font-size:14px">Sterne holen</span></div></a>`).join('')
+    : `<p class="leer">Nichts offen. Kapitel mit 1 oder 2 Sternen erscheinen hier.</p>`}</div>
+  <h2 class="h2">Falsch beantwortete Fragen</h2>
+  <div class="kapliste">${Object.keys(nachKapitel).length ? Object.entries(nachKapitel).map(([s, n]) => { const {k, c} = titel(s); if (!k || !c) return ''; return `<a class="kap" href="#/kapitel/${k.id}/${c.id}"><div class="nr" style="background:var(--bad2);color:var(--bad)">${n}</div><div><div class="t">${esc(c.titel)}</div><div class="m">${esc(k.titel)} · ${n} Frage${n > 1 ? 'n' : ''} offen</div></div><div class="rechts"><span class="knopf zweit" style="padding:10px 16px;font-size:14px">Üben</span></div></a>`; }).join('')
+    : `<p class="leer">Keine offenen Fehlerfragen.</p>`}</div>`;
+}
+
+/* ---------- Bestellen ---------- */
+function ansichtBestellen() {
+  navMarkieren('bestellen');
+  const st = {offen: ['offen', 'bestellt'], 'in Arbeit': ['arbeit', 'in Arbeit'], fertig: ['fertig', 'fertig'], 'zurückgezogen': ['zurueck', 'zurückgezogen']};
+  $('#inhalt').innerHTML = `
+  <div class="seitenkopf"><h1>Neue Schulung bestellen</h1><p>Beschreibe, was du lernen willst. Die Bestellung landet bei Claude und wird beim nächsten Sitzungsstart gemeldet. Claude recherchiert, baut die Themenwelt in Etappen und stellt die ersten Kapitel zur Ansicht in die Bibliothek.</p></div>
+  <form class="formular" id="form" novalidate>
+    <label>Thema<input class="feld" id="thema" placeholder="Fruchtgummi" autocomplete="off"></label>
+    <label>Was ist dir wichtig? <small>Schwerpunkte, Fragen, Maschinen, Kunden, Anlass</small>
+      <textarea class="feld" id="wunsch" placeholder="Rezepturen, Gelatine gegen Pektin, Mogul-Anlagen, Kochen und Vakuum, wo passt ein Kutter"></textarea></label>
+    <label>Tiefe<div class="wahl" id="tiefe">
+      <button type="button" data-v="ueberblick">Überblick</button><button type="button" data-v="fachbuch" class="an">Fachbuch-Tiefe</button><button type="button" data-v="experte">Experte</button></div></label>
+    <label>Gebraucht bis <small>optional</small><input class="feld" id="bis" type="date" style="max-width:220px"></label>
+    <div class="fehler" id="fehler" aria-live="polite"></div>
+    <button class="knopf" type="submit" style="align-self:flex-start">Bestellen</button>
+  </form>
+  <h2 class="h2">Deine Bestellungen</h2>
+  <div class="bestliste">${Z.bestellungen.length ? Z.bestellungen.slice().reverse().map(b => {
+    const s = st[b.status] || ['offen', b.status];
+    return `<div class="best"><div><div class="t">${esc(b.thema)}</div><div class="m">bestellt ${esc(b.bestellt)}${b.bis ? ` · bis ${esc(b.bis.split('-').reverse().join('.'))}` : ''}${b.wunsch ? ` · ${esc(b.wunsch.slice(0, 90))}${b.wunsch.length > 90 ? '…' : ''}` : ''}</div></div>
+      <span class="status ${s[0]}">${esc(s[1])}</span>${b.status === 'offen' ? `<button class="knopf zweit" style="padding:8px 12px;font-size:13px" data-zurueck="${b.id}">Zurückziehen</button>` : ''}</div>`;
+  }).join('') : '<p class="leer">Noch keine Bestellungen.</p>'}</div>`;
+
+  let tiefe = 'fachbuch';
+  document.querySelectorAll('#tiefe button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#tiefe button').forEach(x => x.classList.toggle('an', x === b)); tiefe = b.dataset.v; });
+  $('#thema').oninput = () => { $('#fehler').textContent = ''; };
+  $('#form').onsubmit = async e => {
+    e.preventDefault();
+    const thema = $('#thema').value.trim();
+    if (!thema) { $('#fehler').textContent = 'Gib ein Thema ein.'; $('#thema').focus(); return; }
+    const d = new Date(), zwei = n => String(n).padStart(2, '0');
+    const b = {id: Math.random().toString(16).slice(2, 10), thema, wunsch: $('#wunsch').value.trim(), tiefe, bis: $('#bis').value,
+      bestellt: `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}:${zwei(d.getMinutes())}`, status: 'offen'};
+    if (Z.modus === 'laptop') {
+      try { await api('/api/bestellungen', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); }
+      catch (err) { $('#fehler').textContent = `Bestellung ging nicht durch: ${err.message}`; return; }
+    } else if (!Abgleich.laden()) { $('#fehler').textContent = 'Erst den Abgleich einrichten (Zahnrad oben), sonst kommt die Bestellung nicht bei Claude an.'; return; }
+    Z.fp.bestellungen.push(b);
+    if (Z.modus === 'laptop') Z.bestellungen.push(b); else Z.bestellungen = Z.fp.bestellungen;
+    speichern();
+    toast(`„${thema}“ bestellt`);
+    ansichtBestellen(); kopfAktualisieren();
+  };
+  document.querySelectorAll('[data-zurueck]').forEach(b => b.onclick = async () => {
+    if (!confirm('Bestellung zurückziehen?')) return;
+    const jetzt = new Date().toISOString();
+    for (const liste of [Z.fp.bestellungen, Z.bestellungen]) for (const x of liste) if (x.id === b.dataset.zurueck) { x.status = 'zurückgezogen'; x.geaendert = jetzt; }
+    if (Z.modus === 'laptop') await api(`/api/bestellungen/${b.dataset.zurueck}`, {method: 'DELETE'}).catch(() => {});
+    speichern();
+    ansichtBestellen();
+  });
+}
+
+/* ---------- Einstellungen und Abgleich ---------- */
+function ansichtEinstellungen() {
+  navMarkieren('');
+  const e = Abgleich.laden();
+  const zf = Abgleich.ausZeiterfassung();
+  const zeit = Z.abgleich.zuletzt ? new Date(Z.abgleich.zuletzt).toLocaleString('de-DE', {dateStyle: 'short', timeStyle: 'short'}) : 'noch nie';
+  $('#inhalt').innerHTML = `
+  <div class="seitenkopf"><h1>Abgleich</h1><p>Kurse und Fortschritt gehen verschlüsselt in dein privates GitHub-Repo, Ordner <b style="color:var(--text)">schulungen</b>. So hast du am Laptop und auf dem iPhone denselben Stand. Token und Passwort bleiben nur auf diesem Gerät.</p></div>
+  <div class="formular">
+    <div class="best" style="background:var(--bg2)"><div><div class="t">${e ? 'Eingerichtet' : 'Nicht eingerichtet'}</div>
+      <div class="m">${Z.modus === 'laptop' ? 'Laptop: lädt Kurse und Fortschritt hoch' : 'Unterwegs: holt Kurse und gleicht Fortschritt ab'} · zuletzt ${esc(zeit)}${Z.abgleich.fehler ? ` · <span style="color:var(--bad)">${esc(Z.abgleich.fehler)}</span>` : ''}</div></div>
+      ${e ? '<button class="knopf" id="jetzt" style="margin-left:auto">Jetzt abgleichen</button>' : ''}</div>
+    ${!e && zf ? `<button class="knopf gruen" id="uebernehmen" style="align-self:flex-start">Von der Zeiterfassung übernehmen</button><p class="leer" style="font-size:13px">Nimmt Repo, Token und Passwort der Zeiterfassung auf diesem Gerät.</p>` : ''}
+    <label>Privates Repo<input class="feld" id="repo" placeholder="name/zeiterfassung-daten" value="${esc(e ? e.repo : '')}" autocomplete="off"></label>
+    <label>Token <small>Fine-grained Token mit „Contents: Read and write“ für dieses Repo</small><input class="feld" id="token" type="password" placeholder="${e ? 'gespeichert' : 'Token einfügen'}" autocomplete="off"></label>
+    <label>Passwort <small>dasselbe auf allen Geräten, sonst lassen sich die Daten nicht lesen</small><input class="feld" id="pw" type="password" placeholder="${e ? 'gespeichert' : ''}" autocomplete="new-password"></label>
+    <div class="fehler" id="fehler" aria-live="polite"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="knopf" id="sichern">Speichern und abgleichen</button>${e ? '<button class="knopf zweit" id="trennen">Abgleich entfernen</button>' : ''}</div>
+  </div>`;
+  const los = async () => { $('#fehler').textContent = 'Gleiche ab …'; const ok = await abgleichen(true); if (location.hash === '#/einstellungen') { ansichtEinstellungen(); if (ok) toast('Abgeglichen'); } };
+  if ($('#jetzt')) $('#jetzt').onclick = los;
+  if ($('#uebernehmen')) $('#uebernehmen').onclick = () => { Abgleich.speichern(zf); los(); };
+  if ($('#trennen')) $('#trennen').onclick = () => { if (confirm('Abgleich auf diesem Gerät entfernen? Die Daten im Repo bleiben.')) { Abgleich.loeschen(); ansichtEinstellungen(); } };
+  $('#sichern').onclick = () => {
+    const repo = $('#repo').value.trim(), token = $('#token').value.trim() || (e && e.token), pw = $('#pw').value || (e && e.passwort);
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo.replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/\.git$/i, ''))) { $('#fehler').textContent = 'Repo bitte als name/repo angeben.'; return; }
+    if (!token) { $('#fehler').textContent = 'Token fehlt.'; return; }
+    if (!pw || pw.length < 8) { $('#fehler').textContent = 'Passwort fehlt oder ist kürzer als 8 Zeichen.'; return; }
+    Abgleich.speichern({repo, token, passwort: pw}); los();
+  };
+}
+
+/* ---------- Router ---------- */
+async function route() {
+  const h = location.hash.replace(/^#\/?/, '').split('/');
+  if (h[0] !== 'kapitel') { document.body.classList.remove('lernen'); $('.rueck')?.remove(); L = null; }
+  window.scrollTo(0, 0);
+  switch (h[0]) {
+    case 'kurs': return ansichtKurs(h[1]);
+    case 'kapitel': return ansichtKapitel(h[1], h[2]);
+    case 'abzeichen': return ansichtAbzeichen();
+    case 'wiederholen': return ansichtWiederholen();
+    case 'bestellen': return ansichtBestellen();
+    case 'einstellungen': return ansichtEinstellungen();
+    default: return ansichtBibliothek();
+  }
+}
+
+async function start() {
+  document.body.insertAdjacentHTML('afterbegin', DEFS + LOGO_SYMBOL);
+  $('#inhalt').innerHTML = '<p class="laden">Lädt …</p>';
+  try {
+    [Z.kurse, Z.bestellungen] = await Promise.all([api('/api/kurse'), api('/api/bestellungen').catch(() => [])]);
+    Z.modus = 'laptop';
+  } catch {
+    Z.modus = 'netz';
+    kurseUebernehmen(await paketLaden());
+  }
+  await fortschrittLaden();
+  if (Z.modus === 'netz') Z.bestellungen = Z.fp.bestellungen;
+  kopfAktualisieren();
+  window.addEventListener('hashchange', route);
+  if (Z.modus === 'netz' && !Abgleich.laden()) location.hash = '#/einstellungen';
+  route();
+  abgleichen(Z.modus === 'netz' && !Z.kurse.length);
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+start();
