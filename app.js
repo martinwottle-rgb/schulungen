@@ -455,6 +455,10 @@ function zeigeSchritt() {
     if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, L.c.quellen)}</div>`;
   } else if (s.typ === 'text') {
     innen += `<div class="text">${md(s.text, L.c.quellen)}</div>`;
+  } else if (s.typ === 'bild') {
+    innen += `<figure class="bild"><img src="${esc(s.src || '')}" alt="${esc(s.alt || s.titel || 'Abbildung')}" loading="lazy">
+      ${s.quelle ? `<figcaption>Quelle: ${esc(s.quelle)}</figcaption>` : ''}</figure>`;
+    if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, L.c.quellen)}</div>`;
   } else if (s.typ === 'fakten') {
     innen += `<div class="fakten">${(s.werte || []).map(w => `<div><b>${esc(w.wert)}</b><span>${esc(w.label)}</span></div>`).join('')}</div>`;
     if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, L.c.quellen)}</div>`;
@@ -462,6 +466,7 @@ function zeigeSchritt() {
   if (L.c.quellen && /\[\d+\]/.test(JSON.stringify(s))) innen += quellenBlock(L.c.quellen);
   lernRahmen(innen, weiterKnopf);
   $('#weiter').onclick = () => { L.i++; zeigeSchritt(); };
+  $('.bild img')?.addEventListener('click', e => e.currentTarget.closest('.bild').classList.toggle('gross'));
   $('#weiter').focus({preventScroll: true});
 }
 
