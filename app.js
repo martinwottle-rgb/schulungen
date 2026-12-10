@@ -7,7 +7,7 @@ const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
 /* ---------- Ränge und Abzeichen ---------- */
 /* Auf Touch-Geräten scrollt der body selbst (ohne Scrollleiste, ohne Gummiband der ganzen Seite). */
-const TOUCH = matchMedia('(pointer: coarse)').matches;
+const TOUCH = matchMedia('(pointer: coarse) and (hover: none)').matches;   /* nur Handy/Tablet, nicht PC mit Touchscreen */
 if (TOUCH) document.documentElement.classList.add('touch');
 const scroller = () => TOUCH ? document.body : (document.scrollingElement || document.documentElement);
 const scrollPos = () => scroller().scrollTop;
