@@ -316,3 +316,11 @@ html,body{overflow-x:clip;overscroll-behavior-x:none}
 .formular{gap:12px}
 .formular textarea.feld{min-height:72px}
 @media (max-width:700px){.formular{padding:16px}}
+
+/* iPhone (17 Pro, Displayecken etwa 55 pt): Leiste liegt unten bündig mit 6 px Rand rundum,
+   untere Ecken konzentrisch zur Displayrundung (55 − 6 = 49), Symbole bleiben über dem Home-Strich. */
+@media (max-width:700px){
+  html.touch .tableiste{left:6px;right:6px;bottom:6px;box-sizing:border-box;
+    height:calc(66px + max(0px, calc(var(--safe-b) - 14px)));padding-bottom:max(0px, calc(var(--safe-b) - 14px));
+    border-radius:26px 26px 49px 49px}
+}

@@ -1,5 +1,5 @@
 // Schulungen: App-Hülle offline verfügbar, Daten immer zuerst vom Server.
-const VERSION = 's13';
+const VERSION = 's14';
 const HUELLE = ['./', 'index.html', 'app.css', 'abgleich.js', 'app.js', 'logo.svg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(HUELLE.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== VERSION && n !== 'schulungen-kurse').map(n => caches.delete(n)))).then(() => self.clients.claim())));
