@@ -321,6 +321,6 @@ html,body{overflow-x:clip;overscroll-behavior-x:none}
    untere Ecken konzentrisch zur Displayrundung (55 − 6 = 49), Symbole bleiben über dem Home-Strich. */
 @media (max-width:700px){
   html.touch .tableiste{left:6px;right:6px;bottom:6px;box-sizing:border-box;
-    height:calc(66px + max(0px, calc(var(--safe-b) - 14px)));padding-bottom:max(0px, calc(var(--safe-b) - 14px));
+    height:calc(66px + max(0px, calc(var(--safe-b) - 14px)));padding-top:12px;padding-bottom:max(0px, calc(var(--safe-b) - 32px));
     border-radius:26px 26px 49px 49px}
 }
