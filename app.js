@@ -545,15 +545,16 @@ function mehrDazu(k, c, s, sl, knopf) {
 
 /* Einzelne Folie ansehen (aus „Gemerkte Folien“), ohne Quiz und ohne Einfluss auf Sterne. */
 async function ansichtFolie(kid, cid, fid) {
-  navMarkieren('wiederholen');
+  navMarkieren(Z.vonSeite || 'bibliothek');
   const k = await kursLaden(kid); if (!k) return;
   const c = k.kapitel.find(x => x.id === cid);
   const s = c && c.abschnitte.find((a, i) => (a.id || 'a' + i) === fid);
   if (!s) { $('#inhalt').innerHTML = '<p class="leer">Diese Folie gibt es nicht mehr.</p>'; return; }
   const kopf = `<div class="lerntitel">${esc(k.titel)} · Kapitel ${k.kapitel.indexOf(c) + 1}: ${esc(c.titel)}</div>`;
   $('#inhalt').innerHTML = `<div class="lern einzeln"><div class="blatt">${kopfZeile(kopf, k, c, s)}${inhaltHtml(s, c)}</div>
-    <div class="lernfuss"><a class="knopf zweit" href="#/wiederholen">‹ Gemerkte Folien</a><a class="knopf" href="#/kapitel/${kid}/${cid}">Kapitel öffnen</a></div></div>`;
+    <div class="lernfuss"><button class="knopf zweit" id="folieZurueck">‹ Zurück</button><a class="knopf" href="#/kapitel/${kid}/${cid}">Kapitel öffnen</a></div></div>`;
   aktionenVerdrahten(k, c, s);
+  $('#folieZurueck').onclick = () => { if (history.length > 1) history.back(); else location.hash = '#/'; };
 }
 
 function quellenBlock(q) {
@@ -775,6 +776,14 @@ document.addEventListener('click', e => {
   if (e.target.closest('#allegesehen')) { gesehen(neuigkeitenListe().map(x => x.n.id)); $('.neuigkeiten')?.remove(); }
 });
 
+/* Ältere Server liefern in der Kursübersicht keine Antworten und Neuigkeiten mit: dann aus dem vollen Kurs holen. */
+async function kurseErgaenzen() {
+  for (const k of Z.kurse) {
+    if ('neuigkeiten' in k && 'antworten' in k) continue;
+    try { const v = await api(`/api/kurs/${encodeURIComponent(k.id)}`); k.neuigkeiten = v.neuigkeiten || []; k.antworten = v.antworten || {}; } catch (e) {}
+  }
+}
+
 function ansichtBestellen() {
   navMarkieren('bestellen');
   const st = {offen: ['offen', 'bestellt'], 'in Arbeit': ['arbeit', 'in Arbeit'], fertig: ['fertig', 'fertig'], 'zurückgezogen': ['zurueck', 'zurückgezogen']};
@@ -797,8 +806,9 @@ function ansichtBestellen() {
   <div class="bestliste">${Z.bestellungen.length ? Z.bestellungen.slice().reverse().map(b => {
     const aw = b.art === 'vertiefung' && ((Z.kurse.find(k => k.id === b.kurs) || {}).antworten || {})[b.id];
     const s = aw ? ['fertig', 'beantwortet'] : (st[b.status] || ['offen', b.status]);
-    return `<div class="best${aw ? ' mitantwort' : ''}"><div><div class="t">${b.art === 'vertiefung' ? `<span class="vtag">Mehr dazu</span> ${esc(b.folieTitel || b.thema)}` : esc(b.thema)}</div><div class="m">${b.art === 'vertiefung' ? esc(b.kapitelTitel || '') + ' · ' : ''}bestellt ${esc(b.bestellt)}${b.umfang && b.art !== 'vertiefung' ? ` · Tiefe ${b.umfang}/10` : ''}${b.bis ? ` · bis ${esc(b.bis.split('-').reverse().join('.'))}` : ''}${b.wunsch ? ` · ${esc(b.wunsch.slice(0, 90))}${b.wunsch.length > 90 ? '…' : ''}` : ''}</div>${aw ? `<div class="antwort-kurz">${aw.kurz ? md(aw.kurz) : ''}<a href="#/folie/${esc(b.kurs)}/${esc(aw.kapitel || b.kapitel)}/${esc(aw.folie || b.folie)}">${aw.art === 'folie' ? 'Neue Folie ansehen' : 'Auf der Folie ansehen'} ›</a></div>` : ''}</div>
-      <span class="status ${s[0]}">${esc(s[1])}</span>${b.status === 'offen' && !aw ? `<button class="knopf zweit" style="padding:8px 12px;font-size:13px" data-zurueck="${b.id}">Zurückziehen</button>` : ''}</div>`;
+    const ziel = b.art === 'vertiefung' && b.kurs && (aw || b.status === 'fertig') ? `#/folie/${esc(b.kurs)}/${esc((aw && aw.kapitel) || b.kapitel)}/${esc((aw && aw.folie) || b.folie)}` : '';
+    return `<${ziel ? `a href="${ziel}"` : 'div'} class="best${aw ? ' mitantwort' : ''}${ziel ? ' klickbar' : ''}"><div><div class="t">${b.art === 'vertiefung' ? `<span class="vtag">Mehr dazu</span> ${esc(b.folieTitel || b.thema)}` : esc(b.thema)}</div><div class="m">${b.art === 'vertiefung' ? esc(b.kapitelTitel || '') + ' · ' : ''}bestellt ${esc(b.bestellt)}${b.umfang && b.art !== 'vertiefung' ? ` · Tiefe ${b.umfang}/10` : ''}${b.bis ? ` · bis ${esc(b.bis.split('-').reverse().join('.'))}` : ''}${b.wunsch ? ` · ${esc(b.wunsch.slice(0, 90))}${b.wunsch.length > 90 ? '…' : ''}` : ''}</div>${aw ? `<div class="antwort-kurz">${aw.kurz ? md(aw.kurz) : ''}<span class="mehrlink">${aw.art === 'folie' ? 'Neue Folie ansehen' : 'Auf der Folie ansehen'} ›</span></div>` : ''}</div>
+      <span class="status ${s[0]}">${esc(s[1])}</span>${ziel && !aw ? '<span class="mehrlink" style="margin-left:8px">Ansehen ›</span>' : ''}${b.status === 'offen' && !aw ? `<button class="knopf zweit" style="padding:8px 12px;font-size:13px" data-zurueck="${b.id}">Zurückziehen</button>` : ''}</${ziel ? 'a' : 'div'}>`;
   }).join('') : '<p class="leer">Noch keine Bestellungen.</p>'}</div>`;
 
   const UMFANG = ['', 'Steckbrief: das Wichtigste in Kürze', 'Kurzüberblick', 'Überblick mit Beispielen', 'Grundwissen',
@@ -883,6 +893,7 @@ async function start() {
   $('#inhalt').innerHTML = '<p class="laden">Lädt …</p>';
   try {
     [Z.kurse, Z.bestellungen] = await Promise.all([api('/api/kurse'), api('/api/bestellungen').catch(() => [])]);
+    await kurseErgaenzen();
     Z.modus = 'laptop';
   } catch {
     Z.modus = 'netz';
@@ -946,7 +957,7 @@ function ziehenZumAktualisieren() {
       const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
       if (reg) await reg.update().catch(() => {});
       if (reg && (reg.installing || reg.waiting)) return;   /* neue Version: controllerchange lädt die Seite neu */
-      if (Z.modus === 'laptop') { Z.kurse = await api('/api/kurse').catch(() => Z.kurse); }
+      if (Z.modus === 'laptop') { Z.kurse = await api('/api/kurse').catch(() => Z.kurse); await kurseErgaenzen(); }
       await abgleichen(false);
       kopfAktualisieren(); await route();
     } finally {

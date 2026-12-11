@@ -470,3 +470,7 @@ sup.ew{color:var(--gold);font-weight:700;margin-left:1px}
 .neu.gruppe li span{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .neu.gruppe .knopf{align-self:flex-start}
 .neuart.na-aenderung{background:rgba(155,140,255,.15);color:#9B8CFF}
+
+a.best.klickbar{color:var(--text);text-decoration:none;cursor:pointer}
+a.best.klickbar:hover{border-color:#38B6FF}
+.mehrlink{color:#38B6FF;font-weight:600;white-space:nowrap}
