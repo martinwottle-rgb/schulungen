@@ -447,3 +447,19 @@ sup.ew{color:var(--gold);font-weight:700;margin-left:1px}
 .ablauf b{display:block}
 .ablauf .awerte{display:block;color:var(--gold);font-weight:700;font-size:14px;margin:2px 0}
 .ablauf span:not(.anr):not(.awerte){display:block;color:var(--muted);font-size:14px}
+
+.status{flex:none}
+/* Neu für dich (Bibliothek) */
+.neuigkeiten{margin-top:28px}
+.neukopf{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.neukopf .h2{margin:0;display:flex;align-items:center;gap:10px}
+.neukopf .anzahl{font-size:13px;background:#38B6FF;color:#0b1020;border-radius:999px;padding:2px 9px;font-weight:800}
+.knopf.klein{padding:8px 12px;font-size:13px}
+.neuliste{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:14px}
+.neu{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid rgba(56,182,255,.35);color:var(--text);text-decoration:none}
+.neu:hover{border-color:#38B6FF}
+.neu .m{font-size:12.5px;color:var(--muted)}
+.neu .neutext{font-size:14px;color:var(--text);opacity:.9}
+.neuart{align-self:flex-start;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:7px;background:rgba(56,182,255,.15);color:#38B6FF}
+.neuart.na-nachtrag{background:rgba(43,217,168,.15);color:var(--teal)}
+.neuart.na-kapitel{background:rgba(255,197,49,.15);color:var(--gold)}

@@ -302,6 +302,7 @@ function ansichtBibliothek() {
       <a class="knopf zweit" style="margin-top:auto" href="#/wiederholen">Wiederholen</a>
     </div>
   </section>
+  ${neuigkeitenHtml()}
 
   <div class="bibkopf"><h2>Deine Bibliothek</h2>
     <div class="filter" role="tablist">${kats.map(k => `<button class="chip ${k === Z.filter ? 'an' : ''}" data-filter="${esc(k)}" role="tab" aria-selected="${k === Z.filter}">${esc(k)}</button>`).join('')}</div>
@@ -722,6 +723,41 @@ async function bestellungSenden(b) {
   return '';
 }
 const zeitstempel = () => { const d = new Date(), zwei = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}:${zwei(d.getMinutes())}`; };
+
+/* Neuigkeiten: was sich an Kursen geändert hat (Antworten auf „Mehr dazu“, neue Folien, Videos, Kapitel).
+   Stehen in kurs.json unter "neuigkeiten"; gesehene merkt sich der Fortschritt (fp.gesehen), auf allen Geräten. */
+const NEU_ART = {nachtrag: 'Antwort auf deine Frage', folie: 'Neue Folie', video: 'Neues Video', kapitel: 'Neues Kapitel', aenderung: 'Geändert'};
+function neuigkeitenListe() {
+  const g = Z.fp.gesehen || {}, l = [];
+  for (const k of Z.kurse) for (const n of (k.neuigkeiten || [])) if (!g[n.id]) {
+    const c = k.kapitel.find(x => x.id === n.kapitel);
+    if (n.kapitel && !c) continue;
+    l.push({k, c, n});
+  }
+  return l.sort((a, b) => String(b.n.datum).localeCompare(String(a.n.datum)));
+}
+function neuigkeitenHtml() {
+  const l = neuigkeitenListe();
+  if (!l.length) return '';
+  return `<section class="neuigkeiten" aria-label="Neu für dich"><div class="neukopf"><h2 class="h2">Neu für dich <span class="anzahl">${l.length}</span></h2>
+    <button class="knopf zweit klein" id="allegesehen">Alle als gesehen markieren</button></div>
+    <div class="neuliste">${l.map(({k, c, n}) => {
+      const ziel = n.folie ? `#/folie/${k.id}/${n.kapitel}/${n.folie}` : n.kapitel ? `#/kapitel/${k.id}/${n.kapitel}` : `#/kurs/${k.id}`;
+      return `<a class="neu" href="${ziel}" data-neu="${esc(n.id)}"><span class="neuart na-${esc(n.art || 'neu')}">${esc(NEU_ART[n.art] || 'Neu')}</span>
+        <b>${esc(n.titel || '')}</b><span class="m">${esc(k.titel)}${c ? ` · Kapitel ${k.kapitel.indexOf(c) + 1}: ${esc(c.titel)}` : ''}${n.datum ? ` · ${esc(n.datum.split('-').reverse().join('.'))}` : ''}</span>
+        ${n.text ? `<span class="neutext">${md(n.text).replace(/^<p>|<\/p>$/g, '')}</span>` : ''}</a>`;
+    }).join('')}</div></section>`;
+}
+function gesehen(ids) {
+  Z.fp.gesehen = Z.fp.gesehen || {};
+  const t = new Date().toISOString();
+  ids.forEach(id => { Z.fp.gesehen[id] = t; });
+  speichern();
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-neu]'); if (a) gesehen([a.dataset.neu]);
+  if (e.target.closest('#allegesehen')) { gesehen(neuigkeitenListe().map(x => x.n.id)); $('.neuigkeiten')?.remove(); }
+});
 
 function ansichtBestellen() {
   navMarkieren('bestellen');
