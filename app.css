@@ -478,3 +478,14 @@ sup.ew{color:var(--gold);font-weight:700;margin-left:1px}
 a.best.klickbar{color:var(--text);text-decoration:none;cursor:pointer}
 a.best.klickbar:hover{border-color:#38B6FF}
 .mehrlink{color:#38B6FF;font-weight:600;white-space:nowrap}
+
+/* Kapitelzeilen am Handy: Sterne über den Knopf, Nummer kleiner, damit der Text breit bleibt */
+@media (max-width:640px){
+  .kap{gap:12px;padding:12px 14px;align-items:center}
+  .kap .nr{width:38px;height:38px;border-radius:12px;font-size:15px}
+  .kap .t{font-size:15px;line-height:1.25}
+  .kap .m{font-size:12px;line-height:1.35}
+  .kap .rechts{flex-direction:column;align-items:center;gap:8px}
+  .kap .rechts .sterne{font-size:14px;letter-spacing:1px}
+  .kap .rechts .knopf{padding:8px 14px!important;font-size:13px!important}
+}
