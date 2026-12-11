@@ -463,3 +463,10 @@ sup.ew{color:var(--gold);font-weight:700;margin-left:1px}
 .neuart{align-self:flex-start;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:7px;background:rgba(56,182,255,.15);color:#38B6FF}
 .neuart.na-nachtrag{background:rgba(43,217,168,.15);color:var(--teal)}
 .neuart.na-kapitel{background:rgba(255,197,49,.15);color:var(--gold)}
+
+.neu.gruppe ul{list-style:none;margin:6px 0 8px;padding:0;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
+.neu.gruppe li a{display:block;padding:8px 10px;border-radius:10px;background:var(--card2,rgba(255,255,255,.04));color:var(--text);text-decoration:none;font-size:14px}
+.neu.gruppe li a:hover{outline:1px solid #38B6FF}
+.neu.gruppe li span{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.neu.gruppe .knopf{align-self:flex-start}
+.neuart.na-aenderung{background:rgba(155,140,255,.15);color:#9B8CFF}

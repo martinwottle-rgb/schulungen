@@ -741,12 +741,27 @@ function neuigkeitenHtml() {
   if (!l.length) return '';
   return `<section class="neuigkeiten" aria-label="Neu für dich"><div class="neukopf"><h2 class="h2">Neu für dich <span class="anzahl">${l.length}</span></h2>
     <button class="knopf zweit klein" id="allegesehen">Alle als gesehen markieren</button></div>
-    <div class="neuliste">${l.map(({k, c, n}) => {
-      const ziel = n.folie ? `#/folie/${k.id}/${n.kapitel}/${n.folie}` : n.kapitel ? `#/kapitel/${k.id}/${n.kapitel}` : `#/kurs/${k.id}`;
-      return `<a class="neu" href="${ziel}" data-neu="${esc(n.id)}"><span class="neuart na-${esc(n.art || 'neu')}">${esc(NEU_ART[n.art] || 'Neu')}</span>
-        <b>${esc(n.titel || '')}</b><span class="m">${esc(k.titel)}${c ? ` · Kapitel ${k.kapitel.indexOf(c) + 1}: ${esc(c.titel)}` : ''}${n.datum ? ` · ${esc(n.datum.split('-').reverse().join('.'))}` : ''}</span>
+    <div class="neuliste">${neuGruppen(l).map(g => {
+      const {k, c} = g[0], n = g[0].n;
+      const ziel = x => x.n.folie ? `#/folie/${k.id}/${x.n.kapitel}/${x.n.folie}` : x.n.kapitel ? `#/kapitel/${k.id}/${x.n.kapitel}` : `#/kurs/${k.id}`;
+      const ort = `${esc(k.titel)}${c ? ` · Kapitel ${k.kapitel.indexOf(c) + 1}: ${esc(c.titel)}` : ''}${n.datum ? ` · ${esc(n.datum.split('-').reverse().join('.'))}` : ''}`;
+      if (g.length === 1) return `<a class="neu" href="${ziel(g[0])}" data-neu="${esc(n.id)}"><span class="neuart na-${esc(n.art || 'neu')}">${esc(NEU_ART[n.art] || 'Neu')}</span>
+        <b>${esc(n.titel || '')}</b><span class="m">${ort}</span>
         ${n.text ? `<span class="neutext">${md(n.text).replace(/^<p>|<\/p>$/g, '')}</span>` : ''}</a>`;
+      return `<div class="neu gruppe"><span class="neuart na-aenderung">${g.length} Folien überarbeitet</span><span class="m">${ort}</span>
+        <ul>${g.map(x => `<li><a href="${ziel(x)}" data-neu="${esc(x.n.id)}"><b>${esc(x.n.titel || '')}</b>${x.n.text ? `<span>${esc(x.n.text)}</span>` : ''}</a></li>`).join('')}</ul>
+        <button class="knopf zweit klein" data-neugruppe="${esc(g.map(x => x.n.id).join(' '))}">Alle gesehen</button></div>`;
     }).join('')}</div></section>`;
+}
+/* Änderungen am selben Kapitel und Tag zu einer Karte bündeln (neue Kapitel und Antworten bleiben einzeln). */
+function neuGruppen(l) {
+  const gruppen = new Map();
+  for (const x of l) {
+    const b = ['aenderung', 'folie', 'video'].includes(x.n.art) ? `${x.k.id}|${x.n.kapitel}|${x.n.datum}|${x.n.art === 'video' ? 'v' : 'a'}` : x.n.id;
+    if (!gruppen.has(b)) gruppen.set(b, []);
+    gruppen.get(b).push(x);
+  }
+  return [...gruppen.values()];
 }
 function gesehen(ids) {
   Z.fp.gesehen = Z.fp.gesehen || {};
@@ -756,6 +771,7 @@ function gesehen(ids) {
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-neu]'); if (a) gesehen([a.dataset.neu]);
+  const ng = e.target.closest('[data-neugruppe]'); if (ng) { gesehen(ng.dataset.neugruppe.split(' ')); ng.closest('.neu').remove(); if (!document.querySelector('.neuliste .neu')) $('.neuigkeiten')?.remove(); }
   if (e.target.closest('#allegesehen')) { gesehen(neuigkeitenListe().map(x => x.n.id)); $('.neuigkeiten')?.remove(); }
 });
 
