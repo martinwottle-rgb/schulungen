@@ -425,3 +425,25 @@ main img,main svg,main video{max-width:100%}
 .vtag{display:inline-block;font-size:11px;font-weight:700;color:var(--gold);border:1px solid rgba(255,197,49,.45);border-radius:7px;padding:1px 6px;margin-right:4px;vertical-align:2px}
 .merknr{color:var(--gold);background:rgba(255,197,49,.12)!important}
 .lern.einzeln{padding-top:8px}
+
+/* Nachträge aus „Mehr dazu“, Erfahrungswert-Fußnote, Antwort in der Bestellliste */
+.nachtrag{margin-top:18px;padding:14px 16px;border-radius:14px;background:rgba(56,182,255,.08);border:1px solid rgba(56,182,255,.35)}
+.nachtrag .lbl{color:#38B6FF}
+.nachtrag .nfrage{font-weight:700;margin:4px 0 6px}
+.nachtrag .text p:last-child{margin-bottom:0}
+sup.ew{color:var(--gold);font-weight:700;margin-left:1px}
+.fussnote{color:var(--muted);font-size:13px;margin-top:14px}
+.fussnote sup{color:var(--gold);font-weight:700}
+.antwort-kurz{margin-top:8px;font-size:14px}
+.antwort-kurz p{margin:0 0 4px}
+.antwort-kurz a{color:#38B6FF;font-weight:600;text-decoration:none}
+
+/* Prozessfluss: senkrechte Kette mit Pfeilen */
+.ablauf{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:22px}
+.ablauf li{position:relative;display:flex;gap:14px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--card,rgba(255,255,255,.04));border:1px solid var(--line)}
+.ablauf li:not(:last-child)::after{content:"";position:absolute;left:29px;bottom:-19px;width:2px;height:16px;background:#38B6FF}
+.ablauf li:not(:last-child)::before{content:"";position:absolute;left:25px;bottom:-21px;border:5px solid transparent;border-top-color:#38B6FF}
+.ablauf .anr{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#38B6FF;color:#0b1020;font-weight:800;font-size:14px}
+.ablauf b{display:block}
+.ablauf .awerte{display:block;color:var(--gold);font-weight:700;font-size:14px;margin:2px 0}
+.ablauf span:not(.anr):not(.awerte){display:block;color:var(--muted);font-size:14px}

@@ -373,6 +373,7 @@ async function kursLaden(kid) {
 /* ---------- Einfaches Markdown ---------- */
 function md(t, quellen) {
   const inline = s => esc(s)
+    .replace(/\{EW\}/g, '<sup class="ew">*</sup>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/\[(\d+)\]/g, (x, n) => quellen && quellen.find(q => String(q.nr) === n) ? `<sup><a href="#" data-q="${n}">[${n}]</a></sup>` : x);
@@ -482,6 +483,9 @@ function inhaltHtml(s, c) {
     innen += `<div class="fakten">${(s.werte || []).map(w => `<div><b>${esc(w.wert)}</b><span>${esc(w.label)}</span></div>`).join('')}</div>`;
     if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, c.quellen)}</div>`;
   }
+  if (s.nachtrag && s.nachtrag.length) innen += s.nachtrag.map(n => `<div class="nachtrag"><div class="lbl">Nachgeliefert${n.datum ? ' · ' + esc(n.datum.split('-').reverse().join('.')) : ''}</div>
+    ${n.frage ? `<div class="nfrage">${esc(n.frage)}</div>` : ''}<div class="text">${md(n.antwort, c.quellen)}</div></div>`).join('');
+  if (innen.includes('class="ew"')) innen += '<p class="fussnote"><sup>*</sup> Erfahrungswert: Richtwert aus der Praxis, nicht gemessen oder genormt.</p>';
   if (c.quellen) {
     const nr = new Set([...JSON.stringify(s).matchAll(/\[(\d+)\]/g)].map(m => m[1]));
     (s.quellenNr || []).forEach(n => nr.add(String(n)));
@@ -498,7 +502,7 @@ const gemerktIst = sl => !!(Z.fp.merk && Z.fp.merk[sl] && Z.fp.merk[sl].an);
 /* Kopfzeile über einer Folie: Kapitelname links, Lesezeichen und „Mehr dazu“ rechts. */
 function kopfZeile(kopf, k, c, s) {
   const sl = folienSchluessel(k, c, s), an = gemerktIst(sl);
-  const offen = (Z.fp.bestellungen || []).some(b => b.art === 'vertiefung' && b.folieSchluessel === sl && b.status === 'offen');
+  const offen = (Z.fp.bestellungen || []).some(b => b.art === 'vertiefung' && b.folieSchluessel === sl && b.status === 'offen' && !((Z.kurse.find(x => x.id === k.id) || {}).antworten || {})[b.id]);
   return `<div class="kopfzeile">${kopf}<div class="aktionen">
     <button class="aktion" id="mehr" aria-label="Mehr Wissen zu dieser Folie anfordern"${offen ? ' disabled title="Anfrage läuft"' : ''}>${offen ? 'Angefragt' : 'Mehr dazu'}</button>
     <button class="aktion merk${an ? ' an' : ''}" id="merk" aria-pressed="${an}" aria-label="${an ? 'Lesezeichen entfernen' : 'Folie merken'}">${LESEZEICHEN(an)}</button></div></div>`;
@@ -534,7 +538,7 @@ function mehrDazu(k, c, s, sl, knopf) {
     const f = await bestellungSenden(b);
     if (f) { $('#mehrfehler').textContent = f; return; }
     box.remove(); knopf.textContent = 'Angefragt'; knopf.disabled = true;
-    toast('Angefragt. Die Vertiefung erscheint als neue Folie direkt hinter dieser.');
+    toast('Angefragt. Die Antwort kommt als Nachtrag auf diese Folie oder, wenn sie größer ist, als eigene Folie. Unter Bestellen siehst du, wann sie da ist.');
   };
 }
 
@@ -586,7 +590,7 @@ function zeigeFrage(s, kopf) {
     const r = document.createElement('div');
     r.className = `rueck ${ok ? 'ok' : 'nein'}`;
     r.innerHTML = `<div class="info"><b>${ok ? ['Richtig!', 'Genau!', 'Stark!', 'Sitzt!'][Math.floor(Math.random() * 4)] : 'Nicht ganz.'}</b>
-      <p>${ok ? '' : `Richtig ist: <strong>${esc(f.antworten[f.richtig])}</strong>. `}${esc(f.erklaerung || '')}</p></div>
+      <p>${ok ? '' : `Richtig ist: <strong>${esc(f.antworten[f.richtig])}</strong>. `}${esc(f.erklaerung || '').replace(/\{EW\}/g, '<sup class="ew">*</sup>')}</p>${/\{EW\}/.test(f.erklaerung || '') ? '<p class="fussnote" style="margin-top:6px"><sup>*</sup> Erfahrungswert: Richtwert aus der Praxis, nicht gemessen oder genormt.</p>' : ''}</div>
       <button class="knopf ${ok ? 'gruen' : ''}" id="naechste">Weiter</button>`;
     document.body.appendChild(r);
     requestAnimationFrame(() => r.classList.add('da'));
@@ -630,7 +634,8 @@ function kapitelEnde() {
     ${neueAbz.map(a => `<div class="kachel" style="display:flex;align-items:center;gap:14px;text-align:left"><div style="width:60px">${abzeichenBild(a, true)}</div><div><div class="lbl">Neues Abzeichen</div><b style="font-size:17px">${esc(a.t)}</b><div class="leer" style="font-size:13px">${esc(a.m)}</div></div></div>`).join('')}
     <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:10px">
       ${sterne < 3 ? `<button class="knopf zweit" id="nochmal">Nochmal</button>` : ''}
-      ${naechstes ? `<a class="knopf" href="#/kapitel/${L.k.id}/${naechstes.id}">Nächstes Kapitel ▸</a>` : `<a class="knopf" href="#/kurs/${L.k.id}">Zur Übersicht</a>`}
+      <a class="knopf zweit" href="#/kurs/${L.k.id}" id="uebersicht">Zur Übersicht</a>
+      ${naechstes ? `<a class="knopf" href="#/kapitel/${L.k.id}/${naechstes.id}">Nächstes Kapitel ▸</a>` : ''}
     </div></div></div>`;
   if (sterne > 0) konfetti(sterne);
   const nochmal = $('#nochmal');
@@ -728,9 +733,10 @@ function ansichtBestellen() {
   </form>
   <h2 class="h2">Deine Bestellungen und Anfragen</h2>
   <div class="bestliste">${Z.bestellungen.length ? Z.bestellungen.slice().reverse().map(b => {
-    const s = st[b.status] || ['offen', b.status];
-    return `<div class="best"><div><div class="t">${b.art === 'vertiefung' ? `<span class="vtag">Mehr dazu</span> ${esc(b.folieTitel || b.thema)}` : esc(b.thema)}</div><div class="m">${b.art === 'vertiefung' ? esc(b.kapitelTitel || '') + ' · ' : ''}bestellt ${esc(b.bestellt)}${b.umfang && b.art !== 'vertiefung' ? ` · Tiefe ${b.umfang}/10` : ''}${b.bis ? ` · bis ${esc(b.bis.split('-').reverse().join('.'))}` : ''}${b.wunsch ? ` · ${esc(b.wunsch.slice(0, 90))}${b.wunsch.length > 90 ? '…' : ''}` : ''}</div></div>
-      <span class="status ${s[0]}">${esc(s[1])}</span>${b.status === 'offen' ? `<button class="knopf zweit" style="padding:8px 12px;font-size:13px" data-zurueck="${b.id}">Zurückziehen</button>` : ''}</div>`;
+    const aw = b.art === 'vertiefung' && ((Z.kurse.find(k => k.id === b.kurs) || {}).antworten || {})[b.id];
+    const s = aw ? ['fertig', 'beantwortet'] : (st[b.status] || ['offen', b.status]);
+    return `<div class="best${aw ? ' mitantwort' : ''}"><div><div class="t">${b.art === 'vertiefung' ? `<span class="vtag">Mehr dazu</span> ${esc(b.folieTitel || b.thema)}` : esc(b.thema)}</div><div class="m">${b.art === 'vertiefung' ? esc(b.kapitelTitel || '') + ' · ' : ''}bestellt ${esc(b.bestellt)}${b.umfang && b.art !== 'vertiefung' ? ` · Tiefe ${b.umfang}/10` : ''}${b.bis ? ` · bis ${esc(b.bis.split('-').reverse().join('.'))}` : ''}${b.wunsch ? ` · ${esc(b.wunsch.slice(0, 90))}${b.wunsch.length > 90 ? '…' : ''}` : ''}</div>${aw ? `<div class="antwort-kurz">${aw.kurz ? md(aw.kurz) : ''}<a href="#/folie/${esc(b.kurs)}/${esc(aw.kapitel || b.kapitel)}/${esc(aw.folie || b.folie)}">${aw.art === 'folie' ? 'Neue Folie ansehen' : 'Auf der Folie ansehen'} ›</a></div>` : ''}</div>
+      <span class="status ${s[0]}">${esc(s[1])}</span>${b.status === 'offen' && !aw ? `<button class="knopf zweit" style="padding:8px 12px;font-size:13px" data-zurueck="${b.id}">Zurückziehen</button>` : ''}</div>`;
   }).join('') : '<p class="leer">Noch keine Bestellungen.</p>'}</div>`;
 
   const UMFANG = ['', 'Steckbrief: das Wichtigste in Kürze', 'Kurzüberblick', 'Überblick mit Beispielen', 'Grundwissen',
@@ -925,10 +931,11 @@ function folieHtml(f, c = L.c) {
   if (f.bild) v = `<figure class="abbildung"><img src="${esc(f.bild.src || '')}" alt="${esc(f.bild.alt || f.titel || '')}" loading="lazy">${f.bild.quelle ? `<figcaption>Quelle: ${esc(f.bild.quelle)}</figcaption>` : ''}</figure>`;
   else if (f.diagramm) v = `<figure class="diagramm">${diagrammSvg(f.diagramm)}${f.diagramm.quelle ? `<figcaption>Daten: ${esc(f.diagramm.quelle)}</figcaption>` : ''}</figure>`;
   const punkte = (f.punkte || []).map(p => `<div class="punkt">${symbol(p.symbol, p.farbe)}<div><b>${z(p.titel)}</b>${p.text ? `<span>${z(p.text)}</span>` : ''}</div></div>`).join('');
-  const kacheln = (f.kacheln || []).map(k => `<div class="kachel"><b style="color:${k.farbe ? farbe(k.farbe) : 'var(--text)'}">${esc(k.wert)}</b><span>${z(k.label)}</span></div>`).join('');
+  const kacheln = (f.kacheln || []).map(k => `<div class="kachel"><b style="color:${k.farbe ? farbe(k.farbe) : 'var(--text)'}">${esc(k.wert).replace(/\{EW\}/g, '<sup class="ew">*</sup>')}</b><span>${z(k.label)}</span></div>`).join('');
   const breit = f.layout === 'breit' || !punkte;
   return `${f.vertiefung ? `<div class="vertiefung">Vertiefung${f.neu ? ' · neu' : ''}</div>` : ''}<h2>${esc(f.titel)}</h2>${f.kern ? `<p class="kern">${z(f.kern)}</p>` : ''}
     ${v || punkte ? `<div class="folie ${v && punkte && !breit ? 'zwei' : ''}">${v}${punkte ? `<div class="punkte">${punkte}</div>` : ''}</div>` : ''}
+    ${f.ablauf ? `<ol class="ablauf">${f.ablauf.map((x, i) => `<li><span class="anr">${i + 1}</span><div><b>${z(x.titel)}</b>${x.werte ? `<span class="awerte">${z(x.werte)}</span>` : ''}${x.text ? `<span>${z(x.text)}</span>` : ''}</div></li>`).join('')}</ol>` : ''}
     ${kacheln ? `<div class="kacheln">${kacheln}</div>` : ''}
     ${f.tabelle ? `<div class="text">${md(f.tabelle, q)}</div>` : ''}
     ${f.text ? `<div class="text">${md(f.text, q)}</div>` : ''}
@@ -976,15 +983,16 @@ function vorherigerInhalt() {
   while (j >= 0 && L.schritte[j].typ === 'frage') j--;
   return j;
 }
+const imQuiz = () => !!L && (L.schritte[L.i] || {}).typ === 'frage';
 function zurueckKnopf() {
   if (vorherigerInhalt() < 0) return '';
-  const kostet = L.quizBegonnen && !L.gespickt;
+  const kostet = imQuiz() && !L.gespickt;
   return `<button class="knopf zweit" id="zurueck" title="${kostet ? 'Ab jetzt sind höchstens 2 Sterne möglich' : ''}">‹ Zurück${kostet ? ' <small>(max. 2 ★)</small>' : ''}</button>`;
 }
 function zurueckVerdrahten() {
   const b = $('#zurueck'); if (!b) return;
   b.onclick = () => {
-    if (L.quizBegonnen && !L.gespickt) {
+    if (imQuiz() && !L.gespickt) {
       if (!confirm('Zurückgehen während des Quiz: In diesem Durchgang sind dann höchstens 2 Sterne möglich. Trotzdem zurück?')) return;
       L.gespickt = true;
     }
