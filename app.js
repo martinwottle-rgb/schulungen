@@ -733,6 +733,8 @@ function neuigkeitenListe() {
   for (const k of Z.kurse) for (const n of (k.neuigkeiten || [])) if (!g[n.id]) {
     const c = k.kapitel.find(x => x.id === n.kapitel);
     if (n.kapitel && !c) continue;
+    // Nur Antworten auf eigene „Mehr dazu“-Anfragen; alles andere wird still ins Kapitel eingebaut (Martin, 11.12.2026).
+    if (!n.anfrage) continue;
     l.push({k, c, n});
   }
   return l.sort((a, b) => String(b.n.datum).localeCompare(String(a.n.datum)));
