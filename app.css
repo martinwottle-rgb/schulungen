@@ -390,7 +390,11 @@ html.touch .kopf,html.touch body.lernen .lernkopf{position:relative}
 
 /* Nichts darf über den Rand drücken: Flex/Grid-Kinder dürfen schrumpfen, lange Wörter brechen, Tabellen scrollen in sich */
 main *{min-width:0}
-main{overflow-wrap:anywhere}
+main{overflow-wrap:break-word}
+/* Zahlkacheln: Beschriftung nie im Wort trennen; wird es eng, rutscht die Zahl in die nächste Zeile */
+.zahl{flex-wrap:wrap}
+.zahl .k,.zahl .v{flex:none;min-width:auto}
+.zahl .ico{flex:none}
 main img,main svg,main video{max-width:100%}
 .kap>div:not(.nr):not(.rechts){flex:1}
 .kap .rechts,.kap .nr,.knopf{flex:none;overflow-wrap:normal}
@@ -450,7 +454,7 @@ sup.ew{color:var(--gold);font-weight:700;margin-left:1px}
 
 .status{flex:none}
 /* Neu für dich (Bibliothek) */
-.neuigkeiten{margin-top:28px}
+.neuigkeiten{margin:28px 0 40px}
 .neukopf{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
 .neukopf .h2{margin:0;display:flex;align-items:center;gap:10px}
 .neukopf .anzahl{font-size:13px;background:#38B6FF;color:#0b1020;border-radius:999px;padding:2px 9px;font-weight:800}
