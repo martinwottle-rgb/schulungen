@@ -448,10 +448,10 @@ function verlassen() {
   location.hash = `#/kurs/${kid}`;
 }
 
-function zeigeSchritt() {
+function zeigeSchritt(ansehen = false) {
   $('.rueck')?.remove();
   scrollOben();
-  while (L.i < L.schritte.length && L.schritte[L.i].typ === 'frage' && L.beantwortet.has(L.schritte[L.i].qi)) L.i++;
+  while (!ansehen && L.i < L.schritte.length && L.schritte[L.i].typ === 'frage' && L.beantwortet.has(L.schritte[L.i].qi)) L.i++;
   if (L.i >= L.schritte.length) return kapitelEnde();
   const s = L.schritte[L.i];
   const kopf = `<div class="lerntitel">${esc(L.k.titel)} · Kapitel ${L.k.kapitel.indexOf(L.c) + 1}: ${esc(L.c.titel)}</div>`;
@@ -561,6 +561,16 @@ function quellenBlock(q) {
 
 function zeigeFrage(s, kopf) {
   const f = s.f;
+  if (L.beantwortet.has(s.qi)) {
+    const w = (L.wahl || {})[s.qi];
+    const innen = `${kopf}<div class="frage"><h3>${esc(f.frage)}</h3>
+      <div class="antworten">${f.antworten.map((t, i) => `<button class="antwort ${i === f.richtig ? 'richtig' : i === w ? 'falsch' : ''}" disabled><span>${esc(t)}</span></button>`).join('')}</div>
+      ${f.erklaerung ? `<p class="leer" style="margin-top:14px">${esc(f.erklaerung).replace(/\{EW\}/g, '<sup class="ew">*</sup>')}</p>` : ''}</div>`;
+    lernRahmen(innen, `<div class="lernfuss">${zurueckKnopf()}<button class="knopf" id="weiter">Weiter</button></div>`);
+    zurueckVerdrahten();
+    $('#weiter').onclick = () => { L.i++; zeigeSchritt(); };
+    return;
+  }
   const reihen = mischen(f.antworten.map((t, i) => ({t, i})));
   const innen = `${kopf}<div class="frage"><h3>${esc(f.frage)}</h3>
     <div class="antworten">${reihen.map((a, n) => `<button class="antwort" data-i="${a.i}"><kbd>${n + 1}</kbd><span>${esc(a.t)}</span></button>`).join('')}</div></div>`;
@@ -579,7 +589,7 @@ function zeigeFrage(s, kopf) {
     knoepfe.forEach(b => { b.disabled = true; const i = +b.dataset.i;
       if (i === f.richtig) b.classList.add('richtig'); else if (i === wahl) b.classList.add('falsch'); b.classList.remove('gewaehlt'); });
     const key = `${L.k.id}/${L.c.id}/${s.qi}`;
-    L.beantwortet.add(s.qi);
+    L.beantwortet.add(s.qi); (L.wahl = L.wahl || {})[s.qi] = wahl;
     if (ok) {
       L.richtig++;
       if (Z.fp.falsch[key]) { delete Z.fp.falsch[key]; Z.fp.geloest[key] = new Date().toISOString(); zaehler().nachgeholt++; }
@@ -977,21 +987,25 @@ function diagrammSvg(d) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.titel || 'Diagramm')}">${leg}${d.einheit ? `<text x="${x0 - 8}" y="${y1 - 12}" text-anchor="end" class="dl">${esc(d.einheit)}</text>` : ''}${g}</svg>`;
 }
 
-/* Zurück: vor dem Quiz frei; ab der ersten Quizfrage kostet es den dritten Stern (sonst könnte man nachschlagen). */
+/* Zurück: auf Inhaltsfolien und zwischen Quizfragen frei; nur der Sprung aus dem Quiz zurück zum Inhalt kostet den dritten Stern (sonst könnte man nachschlagen). */
 function vorherigerInhalt() {
   let j = L.i - 1;
   while (j >= 0 && L.schritte[j].typ === 'frage') j--;
   return j;
 }
 const imQuiz = () => !!L && (L.schritte[L.i] || {}).typ === 'frage';
+/* Innerhalb des Quiz: zur vorigen Frage zurück ist frei (nur ansehen); erst der Sprung aus dem Quiz zurück zum Inhalt kostet. */
+const vorigeFrage = () => (imQuiz() && L.i > 0 && L.schritte[L.i - 1].typ === 'frage') ? L.i - 1 : -1;
 function zurueckKnopf() {
-  if (vorherigerInhalt() < 0) return '';
-  const kostet = imQuiz() && !L.gespickt;
+  if (vorherigerInhalt() < 0 && vorigeFrage() < 0) return '';
+  const kostet = imQuiz() && vorigeFrage() < 0 && !L.gespickt;
   return `<button class="knopf zweit" id="zurueck" title="${kostet ? 'Ab jetzt sind höchstens 2 Sterne möglich' : ''}">‹ Zurück${kostet ? ' <small>(max. 2 ★)</small>' : ''}</button>`;
 }
 function zurueckVerdrahten() {
   const b = $('#zurueck'); if (!b) return;
   b.onclick = () => {
+    const vf = vorigeFrage();
+    if (vf >= 0) { L.i = vf; zeigeSchritt(true); return; }
     if (imQuiz() && !L.gespickt) {
       if (!confirm('Zurückgehen während des Quiz: In diesem Durchgang sind dann höchstens 2 Sterne möglich. Trotzdem zurück?')) return;
       L.gespickt = true;
