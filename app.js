@@ -467,7 +467,7 @@ function zeigeSchritt() {
 function inhaltHtml(s, c) {
   let innen = s.typ === 'folie' ? '' : (s.titel ? `<h2>${esc(s.titel)}</h2>` : '');
   if (s.typ === 'video') {
-    innen += `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.youtube)}?rel=0${s.start ? `&start=${+s.start}` : ''}" title="${esc(s.titel || 'Video')}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+    innen += `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.youtube)}?rel=0${s.start ? `&start=${+s.start}` : ''}" title="${esc(s.titel || 'Video')}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
       <div class="videoinfo">${s.kanal ? `YouTube · ${esc(s.kanal)}` : 'YouTube'}${s.hinweis ? ` · ${esc(s.hinweis)}` : ''}</div>`;
     if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, c.quellen)}</div>`;
   } else if (s.typ === 'text') {
