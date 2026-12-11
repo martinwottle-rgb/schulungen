@@ -78,7 +78,9 @@ const Abgleich = (() => {
   /* Fortschritt zusammenführen: nichts geht verloren, Bestwerte gewinnen. */
   function vereinen(a, b) {
     a = a || {}; b = b || {};
-    const z = {v: 2, kapitel: {}, falsch: {}, geloest: {}, zaehler: {}, bestellungen: [], zuletzt: null};
+    const z = {v: 2, kapitel: {}, falsch: {}, geloest: {}, zaehler: {}, bestellungen: [], merk: {}, zuletzt: null};
+    // Lesezeichen: je Folie gewinnt die jüngste Änderung (auch das Entfernen)
+    for (const q of [a, b]) for (const [k, m] of Object.entries(q.merk || {})) if (!z.merk[k] || (m.t || '') > (z.merk[k].t || '')) z.merk[k] = Object.assign({}, m);
     for (const q of [a, b]) for (const [k, w] of Object.entries(q.kapitel || {})) {
       const x = z.kapitel[k];
       z.kapitel[k] = !x ? Object.assign({}, w) : {

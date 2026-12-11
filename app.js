@@ -87,7 +87,7 @@ function abzeichenBild(a, offen) {
 /* ---------- Zustand ---------- */
 const Z = {kurse: [], kurs: {}, fp: null, bestellungen: [], filter: 'Alle'};
 
-const leererFortschritt = () => ({v: 2, kapitel: {}, falsch: {}, geloest: {}, zaehler: {}, bestellungen: [], zuletzt: null});
+const leererFortschritt = () => ({v: 2, kapitel: {}, falsch: {}, geloest: {}, zaehler: {}, bestellungen: [], merk: {}, zuletzt: null});
 
 /* Gerätekennung: Zähler werden je Gerät geführt, damit der Abgleich sie nicht doppelt zählt. */
 const GERAET = localStorage.getItem('schulungen.geraet') || (() => {
@@ -456,33 +456,99 @@ function zeigeSchritt() {
   const kopf = `<div class="lerntitel">${esc(L.k.titel)} · Kapitel ${L.k.kapitel.indexOf(L.c) + 1}: ${esc(L.c.titel)}</div>`;
   const weiterKnopf = `<div class="lernfuss">${zurueckKnopf()}<button class="knopf" id="weiter">Weiter</button></div>`;
   if (s.typ === 'frage') return zeigeFrage(s, kopf);
-  let innen = kopf + (s.titel ? `<h2>${esc(s.titel)}</h2>` : '');
-  if (s.typ === 'video') {
-    innen += `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.youtube)}?rel=0${s.start ? `&start=${+s.start}` : ''}" title="${esc(s.titel || 'Video')}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>
-      <div class="videoinfo">${s.kanal ? `YouTube · ${esc(s.kanal)}` : 'YouTube'}${s.hinweis ? ` · ${esc(s.hinweis)}` : ''}</div>`;
-    if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, L.c.quellen)}</div>`;
-  } else if (s.typ === 'text') {
-    innen += `<div class="text">${md(s.text, L.c.quellen)}</div>`;
-  } else if (s.typ === 'folie') {
-    innen = kopf + folieHtml(s);
-  } else if (s.typ === 'bild') {
-    innen += `<figure class="abbildung"><img src="${esc(s.src || '')}" alt="${esc(s.alt || s.titel || 'Abbildung')}" loading="lazy">
-      ${s.quelle ? `<figcaption>Quelle: ${esc(s.quelle)}</figcaption>` : ''}</figure>`;
-    if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, L.c.quellen)}</div>`;
-  } else if (s.typ === 'fakten') {
-    innen += `<div class="fakten">${(s.werte || []).map(w => `<div><b>${esc(w.wert)}</b><span>${esc(w.label)}</span></div>`).join('')}</div>`;
-    if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, L.c.quellen)}</div>`;
-  }
-  if (L.c.quellen) {
-    const nr = new Set([...JSON.stringify(s).matchAll(/\[(\d+)\]/g)].map(m => m[1]));
-    (s.quellenNr || []).forEach(n => nr.add(String(n)));
-    const q = L.c.quellen.filter(x => nr.has(String(x.nr)));
-    if (q.length) innen += quellenBlock(q);
-  }
+  const innen = kopfZeile(kopf, L.k, L.c, s) + inhaltHtml(s, L.c);
   lernRahmen(innen, weiterKnopf);
   $('#weiter').onclick = () => { L.i++; zeigeSchritt(); };
   zurueckVerdrahten();
+  aktionenVerdrahten(L.k, L.c, s);
   $('#weiter').focus({preventScroll: true});
+}
+
+function inhaltHtml(s, c) {
+  let innen = s.typ === 'folie' ? '' : (s.titel ? `<h2>${esc(s.titel)}</h2>` : '');
+  if (s.typ === 'video') {
+    innen += `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.youtube)}?rel=0${s.start ? `&start=${+s.start}` : ''}" title="${esc(s.titel || 'Video')}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+      <div class="videoinfo">${s.kanal ? `YouTube · ${esc(s.kanal)}` : 'YouTube'}${s.hinweis ? ` · ${esc(s.hinweis)}` : ''}</div>`;
+    if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, c.quellen)}</div>`;
+  } else if (s.typ === 'text') {
+    innen += `<div class="text">${md(s.text, c.quellen)}</div>`;
+  } else if (s.typ === 'folie') {
+    innen = folieHtml(s, c);
+  } else if (s.typ === 'bild') {
+    innen += `<figure class="abbildung"><img src="${esc(s.src || '')}" alt="${esc(s.alt || s.titel || 'Abbildung')}" loading="lazy">
+      ${s.quelle ? `<figcaption>Quelle: ${esc(s.quelle)}</figcaption>` : ''}</figure>`;
+    if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, c.quellen)}</div>`;
+  } else if (s.typ === 'fakten') {
+    innen += `<div class="fakten">${(s.werte || []).map(w => `<div><b>${esc(w.wert)}</b><span>${esc(w.label)}</span></div>`).join('')}</div>`;
+    if (s.text) innen += `<div class="text" style="margin-top:16px">${md(s.text, c.quellen)}</div>`;
+  }
+  if (c.quellen) {
+    const nr = new Set([...JSON.stringify(s).matchAll(/\[(\d+)\]/g)].map(m => m[1]));
+    (s.quellenNr || []).forEach(n => nr.add(String(n)));
+    const q = c.quellen.filter(x => nr.has(String(x.nr)));
+    if (q.length) innen += quellenBlock(q);
+  }
+  return innen;
+}
+
+const LESEZEICHEN = an => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1z" fill="${an ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const folienSchluessel = (k, c, s) => `${k.id}/${c.id}/${s.id || 'a' + c.abschnitte.indexOf(s)}`;
+const gemerktIst = sl => !!(Z.fp.merk && Z.fp.merk[sl] && Z.fp.merk[sl].an);
+
+/* Kopfzeile über einer Folie: Kapitelname links, Lesezeichen und „Mehr dazu“ rechts. */
+function kopfZeile(kopf, k, c, s) {
+  const sl = folienSchluessel(k, c, s), an = gemerktIst(sl);
+  const offen = (Z.fp.bestellungen || []).some(b => b.art === 'vertiefung' && b.folieSchluessel === sl && b.status === 'offen');
+  return `<div class="kopfzeile">${kopf}<div class="aktionen">
+    <button class="aktion" id="mehr" aria-label="Mehr Wissen zu dieser Folie anfordern"${offen ? ' disabled title="Anfrage läuft"' : ''}>${offen ? 'Angefragt' : 'Mehr dazu'}</button>
+    <button class="aktion merk${an ? ' an' : ''}" id="merk" aria-pressed="${an}" aria-label="${an ? 'Lesezeichen entfernen' : 'Folie merken'}">${LESEZEICHEN(an)}</button></div></div>`;
+}
+function aktionenVerdrahten(k, c, s) {
+  const sl = folienSchluessel(k, c, s);
+  const m = $('#merk'); if (m) m.onclick = () => {
+    const an = !gemerktIst(sl);
+    Z.fp.merk = Z.fp.merk || {};
+    Z.fp.merk[sl] = {an, t: new Date().toISOString(), titel: s.titel || ''};
+    speichern();
+    m.classList.toggle('an', an); m.setAttribute('aria-pressed', an); m.setAttribute('aria-label', an ? 'Lesezeichen entfernen' : 'Folie merken');
+    m.innerHTML = LESEZEICHEN(an);
+    toast(an ? 'Folie gemerkt, zu finden unter Wiederholen' : 'Lesezeichen entfernt');
+  };
+  const b = $('#mehr'); if (b) b.onclick = () => mehrDazu(k, c, s, sl, b);
+}
+function mehrDazu(k, c, s, sl, knopf) {
+  if ($('.mehrfeld')) return;
+  const box = document.createElement('div');
+  box.className = 'mehrfeld';
+  box.innerHTML = `<label for="mehrtext">Was willst du zu „${esc(s.titel || 'dieser Folie')}“ genauer wissen?</label>
+    <textarea class="feld" id="mehrtext" placeholder="Leer lassen für allgemein mehr Tiefe, oder z. B.: Welche Hersteller bauen das? Gibt es Messwerte?"></textarea>
+    <div class="fehler" id="mehrfehler" aria-live="polite"></div>
+    <div class="mehrknopf"><button class="knopf zweit" id="mehrab">Abbrechen</button><button class="knopf" id="mehrok">Anfordern</button></div>`;
+  $('.kopfzeile').after(box);
+  $('#mehrtext').focus();
+  $('#mehrab').onclick = () => box.remove();
+  $('#mehrok').onclick = async () => {
+    const b = {id: Math.random().toString(16).slice(2, 10), art: 'vertiefung', thema: `Vertiefung: ${s.titel || 'Folie'}`,
+      wunsch: $('#mehrtext').value.trim(), kurs: k.id, kapitel: c.id, folie: s.id || '', folieSchluessel: sl, folieTitel: s.titel || '',
+      kapitelTitel: `${k.titel} · Kapitel ${k.kapitel.indexOf(c) + 1}: ${c.titel}`, bestellt: zeitstempel(), status: 'offen'};
+    const f = await bestellungSenden(b);
+    if (f) { $('#mehrfehler').textContent = f; return; }
+    box.remove(); knopf.textContent = 'Angefragt'; knopf.disabled = true;
+    toast('Angefragt. Die Vertiefung erscheint als neue Folie direkt hinter dieser.');
+  };
+}
+
+/* Einzelne Folie ansehen (aus „Gemerkte Folien“), ohne Quiz und ohne Einfluss auf Sterne. */
+async function ansichtFolie(kid, cid, fid) {
+  navMarkieren('wiederholen');
+  const k = await kursLaden(kid); if (!k) return;
+  const c = k.kapitel.find(x => x.id === cid);
+  const s = c && c.abschnitte.find((a, i) => (a.id || 'a' + i) === fid);
+  if (!s) { $('#inhalt').innerHTML = '<p class="leer">Diese Folie gibt es nicht mehr.</p>'; return; }
+  const kopf = `<div class="lerntitel">${esc(k.titel)} · Kapitel ${k.kapitel.indexOf(c) + 1}: ${esc(c.titel)}</div>`;
+  $('#inhalt').innerHTML = `<div class="lern einzeln"><div class="blatt">${kopfZeile(kopf, k, c, s)}${inhaltHtml(s, c)}</div>
+    <div class="lernfuss"><a class="knopf zweit" href="#/wiederholen">‹ Gemerkte Folien</a><a class="knopf" href="#/kapitel/${kid}/${cid}">Kapitel öffnen</a></div></div>`;
+  aktionenVerdrahten(k, c, s);
 }
 
 function quellenBlock(q) {
@@ -613,6 +679,7 @@ function ansichtWiederholen() {
   const nachKapitel = {};
   falsch.forEach(f => { const s = `${f.kurs}/${f.kapitel}`; nachKapitel[s] = (nachKapitel[s] || 0) + 1; });
   const titel = s => { const [kid, cid] = s.split('/'); const k = Z.kurse.find(x => x.id === kid); const c = k && k.kapitel.find(x => x.id === cid); return {k, c}; };
+  const gemerkt = Object.entries(Z.fp.merk || {}).filter(([, m]) => m.an).sort((x, y) => (y[1].t || '').localeCompare(x[1].t || ''));
   $('#inhalt').innerHTML = `
   <div class="seitenkopf"><h1>Wiederholen</h1><p>Hier holst du fehlende Sterne und übst Fragen, die du falsch beantwortet hast. Jedes Kapitel ist beliebig oft wiederholbar; es zählt dein Bestwert.</p></div>
   <h2 class="h2">Fehlende Sterne</h2>
@@ -620,10 +687,27 @@ function ansichtWiederholen() {
     : `<p class="leer">Nichts offen. Kapitel mit 1 oder 2 Sternen erscheinen hier.</p>`}</div>
   <h2 class="h2">Falsch beantwortete Fragen</h2>
   <div class="kapliste">${Object.keys(nachKapitel).length ? Object.entries(nachKapitel).map(([s, n]) => { const {k, c} = titel(s); if (!k || !c) return ''; return `<a class="kap" href="#/kapitel/${k.id}/${c.id}"><div class="nr" style="background:var(--bad2);color:var(--bad)">${n}</div><div><div class="t">${esc(c.titel)}</div><div class="m">${esc(k.titel)} · ${n} Frage${n > 1 ? 'n' : ''} offen</div></div><div class="rechts"><span class="knopf zweit" style="padding:10px 16px;font-size:14px">Üben</span></div></a>`; }).join('')
-    : `<p class="leer">Keine offenen Fehlerfragen.</p>`}</div>`;
+    : `<p class="leer">Keine offenen Fehlerfragen.</p>`}</div>
+  <h2 class="h2" id="gemerkt">Gemerkte Folien</h2>
+  <div class="kapliste">${gemerkt.length ? gemerkt.map(([sl, m]) => { const [kid, cid, fid] = sl.split('/'); const {k, c} = titel(`${kid}/${cid}`); if (!k || !c) return '';
+    return `<a class="kap" href="#/folie/${kid}/${cid}/${fid}"><div class="nr merknr">${LESEZEICHEN(true)}</div><div><div class="t">${esc(m.titel || fid)}</div><div class="m">${esc(k.titel)} · Kapitel ${k.kapitel.indexOf(c) + 1}: ${esc(c.titel)}</div></div><div class="rechts"><span class="knopf zweit" style="padding:10px 16px;font-size:14px">Ansehen</span></div></a>`; }).join('')
+    : `<p class="leer">Noch nichts gemerkt. Tippe in einem Kapitel oben rechts auf das Lesezeichen, um eine Folie hier abzulegen.</p>`}</div>`;
 }
 
 /* ---------- Bestellen ---------- */
+/* Bestellung oder Vertiefungsanfrage ablegen; Rückgabe: Fehlertext oder ''. */
+async function bestellungSenden(b) {
+  if (Z.modus === 'laptop') {
+    try { await api('/api/bestellungen', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); }
+    catch (err) { return `Ging nicht durch: ${err.message}`; }
+  } else if (!Abgleich.laden()) return 'Erst den Abgleich einrichten (Zahnrad oben), sonst kommt es nicht bei Claude an.';
+  Z.fp.bestellungen.push(b);
+  if (Z.modus === 'laptop') Z.bestellungen.push(b); else Z.bestellungen = Z.fp.bestellungen;
+  speichern();
+  return '';
+}
+const zeitstempel = () => { const d = new Date(), zwei = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}:${zwei(d.getMinutes())}`; };
+
 function ansichtBestellen() {
   navMarkieren('bestellen');
   const st = {offen: ['offen', 'bestellt'], 'in Arbeit': ['arbeit', 'in Arbeit'], fertig: ['fertig', 'fertig'], 'zurückgezogen': ['zurueck', 'zurückgezogen']};
@@ -642,10 +726,10 @@ function ansichtBestellen() {
     <div class="fehler" id="fehler" aria-live="polite"></div>
     <button class="knopf" type="submit" style="align-self:flex-start">Bestellen</button>
   </form>
-  <h2 class="h2">Deine Bestellungen</h2>
+  <h2 class="h2">Deine Bestellungen und Anfragen</h2>
   <div class="bestliste">${Z.bestellungen.length ? Z.bestellungen.slice().reverse().map(b => {
     const s = st[b.status] || ['offen', b.status];
-    return `<div class="best"><div><div class="t">${esc(b.thema)}</div><div class="m">bestellt ${esc(b.bestellt)}${b.umfang ? ` · Tiefe ${b.umfang}/10` : ''}${b.bis ? ` · bis ${esc(b.bis.split('-').reverse().join('.'))}` : ''}${b.wunsch ? ` · ${esc(b.wunsch.slice(0, 90))}${b.wunsch.length > 90 ? '…' : ''}` : ''}</div></div>
+    return `<div class="best"><div><div class="t">${b.art === 'vertiefung' ? `<span class="vtag">Mehr dazu</span> ${esc(b.folieTitel || b.thema)}` : esc(b.thema)}</div><div class="m">${b.art === 'vertiefung' ? esc(b.kapitelTitel || '') + ' · ' : ''}bestellt ${esc(b.bestellt)}${b.umfang && b.art !== 'vertiefung' ? ` · Tiefe ${b.umfang}/10` : ''}${b.bis ? ` · bis ${esc(b.bis.split('-').reverse().join('.'))}` : ''}${b.wunsch ? ` · ${esc(b.wunsch.slice(0, 90))}${b.wunsch.length > 90 ? '…' : ''}` : ''}</div></div>
       <span class="status ${s[0]}">${esc(s[1])}</span>${b.status === 'offen' ? `<button class="knopf zweit" style="padding:8px 12px;font-size:13px" data-zurueck="${b.id}">Zurückziehen</button>` : ''}</div>`;
   }).join('') : '<p class="leer">Noch keine Bestellungen.</p>'}</div>`;
 
@@ -662,13 +746,8 @@ function ansichtBestellen() {
     const b = {id: Math.random().toString(16).slice(2, 10), thema, wunsch: $('#wunsch').value.trim(), umfang: +$('#umfang').value,
       schlagworte: $('#schlagworte').value.split(',').map(x => x.trim()).filter(Boolean), bis: $('#bis').value,
       bestellt: `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}:${zwei(d.getMinutes())}`, status: 'offen'};
-    if (Z.modus === 'laptop') {
-      try { await api('/api/bestellungen', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); }
-      catch (err) { $('#fehler').textContent = `Bestellung ging nicht durch: ${err.message}`; return; }
-    } else if (!Abgleich.laden()) { $('#fehler').textContent = 'Erst den Abgleich einrichten (Zahnrad oben), sonst kommt die Bestellung nicht bei Claude an.'; return; }
-    Z.fp.bestellungen.push(b);
-    if (Z.modus === 'laptop') Z.bestellungen.push(b); else Z.bestellungen = Z.fp.bestellungen;
-    speichern();
+    const fehler = await bestellungSenden(b);
+    if (fehler) { $('#fehler').textContent = fehler; return; }
     toast(`„${thema}“ bestellt`);
     ansichtBestellen(); kopfAktualisieren();
   };
@@ -724,6 +803,7 @@ async function route() {
     case 'kapitel': return ansichtKapitel(h[1], h[2]);
     case 'abzeichen': return ansichtAbzeichen();
     case 'wiederholen': return ansichtWiederholen();
+    case 'folie': return ansichtFolie(h[1], h[2], h[3]);
     case 'bestellen': return ansichtBestellen();
     case 'einstellungen': return ansichtEinstellungen();
     default: return ansichtBibliothek();
@@ -838,8 +918,8 @@ const FARBEN = {gold: '#FFC531', gruen: '#2BD9A8', cyan: '#38B6FF', rot: '#FF5A3
 const farbe = f => FARBEN[f] || f || '#38B6FF';
 const symbol = (n, f) => `<svg class="sym" viewBox="0 0 24 24" fill="none" stroke="${farbe(f)}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SYMBOLE[n] || SYMBOLE.info}</svg>`;
 
-function folieHtml(f) {
-  const q = L.c.quellen;
+function folieHtml(f, c = L.c) {
+  const q = c.quellen;
   const z = t => md(t, q).replace(/^<p>|<\/p>$/g, '');
   let v = '';
   if (f.bild) v = `<figure class="abbildung"><img src="${esc(f.bild.src || '')}" alt="${esc(f.bild.alt || f.titel || '')}" loading="lazy">${f.bild.quelle ? `<figcaption>Quelle: ${esc(f.bild.quelle)}</figcaption>` : ''}</figure>`;
@@ -847,7 +927,7 @@ function folieHtml(f) {
   const punkte = (f.punkte || []).map(p => `<div class="punkt">${symbol(p.symbol, p.farbe)}<div><b>${z(p.titel)}</b>${p.text ? `<span>${z(p.text)}</span>` : ''}</div></div>`).join('');
   const kacheln = (f.kacheln || []).map(k => `<div class="kachel"><b style="color:${k.farbe ? farbe(k.farbe) : 'var(--text)'}">${esc(k.wert)}</b><span>${z(k.label)}</span></div>`).join('');
   const breit = f.layout === 'breit' || !punkte;
-  return `<h2>${esc(f.titel)}</h2>${f.kern ? `<p class="kern">${z(f.kern)}</p>` : ''}
+  return `${f.vertiefung ? `<div class="vertiefung">Vertiefung${f.neu ? ' · neu' : ''}</div>` : ''}<h2>${esc(f.titel)}</h2>${f.kern ? `<p class="kern">${z(f.kern)}</p>` : ''}
     ${v || punkte ? `<div class="folie ${v && punkte && !breit ? 'zwei' : ''}">${v}${punkte ? `<div class="punkte">${punkte}</div>` : ''}</div>` : ''}
     ${kacheln ? `<div class="kacheln">${kacheln}</div>` : ''}
     ${f.tabelle ? `<div class="text">${md(f.tabelle, q)}</div>` : ''}
