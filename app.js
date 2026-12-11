@@ -383,7 +383,7 @@ function md(t, quellen) {
     const zeile = z => z.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
     const kopf = zeile(tabelle[0]);
     const rumpf = tabelle.slice(2).map(zeile);
-    html += `<table><thead><tr>${kopf.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rumpf.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    html += `<div class="tabelle"><table><thead><tr>${kopf.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rumpf.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     tabelle = [];
   };
   const listeSchliessen = () => { if (liste) { html += `</${liste}>`; liste = null; } };
@@ -861,12 +861,12 @@ function diagrammSvg(d) {
   const fmt = v => Number(v).toLocaleString('de-DE', {maximumFractionDigits: d.nachkomma ?? 0});
   const leg = R.length > 1 ? R.map((r, i) => `<g transform="translate(${70 + i * 150},14)"><rect width="12" height="12" rx="3" fill="${farbe(r.farbe)}"/><text x="18" y="11" class="dl">${esc(r.name)}</text></g>`).join('') : '';
   if (d.art === 'hbalken') {
+    /* als HTML statt SVG: Schrift bleibt auf dem Handy lesbar, lange Namen brechen um statt abgeschnitten zu werden */
     const max = d.max || Math.max(...R[0].werte);
-    const x0 = 170, bw = W - x0 - 70;
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.titel || 'Diagramm')}">${d.kategorien.map((k, i) => {
-      const y = 16 + i * 34, w = Math.max(2, R[0].werte[i] / max * bw), f = d.hervorheben && d.hervorheben.includes(k) ? farbe(d.hervorhebFarbe || 'gold') : farbe(R[0].farbe);
-      return `<text x="${x0 - 10}" y="${y + 17}" text-anchor="end" class="dk">${esc(k)}</text><rect x="${x0}" y="${y}" width="${w}" height="24" rx="5" fill="${f}"/><text x="${x0 + w + 8}" y="${y + 17}" class="dw">${fmt(R[0].werte[i])}${esc(d.einheit || '')}</text>`;
-    }).join('')}</svg>`;
+    return `<div class="hb" role="img" aria-label="${esc(d.titel || 'Diagramm')}">${d.kategorien.map((k, i) => {
+      const w = Math.max(1, R[0].werte[i] / max * 100), f = d.hervorheben && d.hervorheben.includes(k) ? farbe(d.hervorhebFarbe || 'gold') : farbe(R[0].farbe);
+      return `<div class="hbz"><span class="hbk">${esc(k)}</span><span class="hbs"><i style="width:${w.toFixed(1)}%;background:${f}"></i><b>${fmt(R[0].werte[i])}${esc(d.einheit || '')}</b></span></div>`;
+    }).join('')}</div>`;
   }
   const alle = R.flatMap(r => r.werte).filter(v => v != null);
   const lo = d.min ?? Math.min(0, ...alle), hi = d.max ?? Math.max(...alle) * 1.08;
