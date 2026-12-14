@@ -87,13 +87,65 @@ function abzeichenBild(a, offen) {
 /* ---------- Zustand ---------- */
 const Z = {kurse: [], kurs: {}, fp: null, bestellungen: [], filter: 'Alle'};
 
-const leererFortschritt = () => ({v: 2, kapitel: {}, falsch: {}, geloest: {}, zaehler: {}, bestellungen: [], merk: {}, zuletzt: null});
+const leererFortschritt = () => ({v: 2, kapitel: {}, falsch: {}, geloest: {}, zaehler: {}, bestellungen: [], merk: {}, lernzeit: {}, zuletzt: null});
 
 /* Gerätekennung: Zähler werden je Gerät geführt, damit der Abgleich sie nicht doppelt zählt. */
 const GERAET = localStorage.getItem('schulungen.geraet') || (() => {
   const g = Math.random().toString(36).slice(2, 10); localStorage.setItem('schulungen.geraet', g); return g; })();
 const zaehler = () => (Z.fp.zaehler[GERAET] = Z.fp.zaehler[GERAET] || {nachgeholt: 0, richtig: 0});
 const summe = f => Object.values(Z.fp.zaehler || {}).reduce((a, z) => a + (z[f] || 0), 0);
+
+/* ---------- Lernzeit ----------
+   Gezählt wird nur, solange wirklich gelernt wird: ein Kapitel, eine Einzelfolie oder „Wiederholen“ ist offen,
+   das Fenster ist sichtbar und hat den Fokus, und in den letzten 2 Minuten gab es eine Eingabe
+   (bei einem laufenden Video im Fenster gilt 15 Minuten). Wechselt man in ein anderes Programm,
+   minimiert das Fenster oder sperrt das iPhone, steht die Uhr. Abgelegt je Gerät, Tag und Kapitel:
+   fp.lernzeit[geraet][JJJJ-MM-TT]["kurs/kapitel"] = Sekunden; der Abgleich nimmt je Feld den größeren Wert. */
+const LZ = {takt: 5, leerlauf: 120, leerlaufVideo: 900, letzteEingabe: Date.now(), ungespeichert: 0};
+const heuteSchluessel = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function lernOrt() {
+  const h = location.hash.replace(/^#\/?/, '').split('/');
+  if ((h[0] === 'kapitel' || h[0] === 'folie') && h[1] && h[2]) return schluessel(decodeURIComponent(h[1]), decodeURIComponent(h[2]));
+  if (h[0] === 'wiederholen') return '_wiederholen/_';
+  return null;
+}
+function lernzeitTakt() {
+  if (!Z.fp) return;
+  const ort = lernOrt();
+  if (!ort || document.visibilityState !== 'visible' || !document.hasFocus()) return;
+  const video = document.activeElement && document.activeElement.tagName === 'IFRAME';
+  if ((Date.now() - LZ.letzteEingabe) / 1000 > (video ? LZ.leerlaufVideo : LZ.leerlauf)) return;
+  const g = (Z.fp.lernzeit = Z.fp.lernzeit || {})[GERAET] = Z.fp.lernzeit[GERAET] || {};
+  const tag = g[heuteSchluessel()] = g[heuteSchluessel()] || {};
+  tag[ort] = (tag[ort] || 0) + LZ.takt;
+  LZ.ungespeichert += LZ.takt;
+  if (LZ.ungespeichert >= 60) lernzeitSichern(true);
+}
+function lernzeitSichern(ohneAbgleich) {
+  if (!LZ.ungespeichert) return;
+  LZ.ungespeichert = 0;
+  speichern(ohneAbgleich);
+}
+function lernzeitStarten() {
+  const eingabe = () => { LZ.letzteEingabe = Date.now(); };
+  ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(e => window.addEventListener(e, eingabe, {passive: true, capture: true}));
+  window.addEventListener('focus', eingabe);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') eingabe(); else lernzeitSichern(false); });
+  window.addEventListener('pagehide', () => lernzeitSichern(false));
+  setInterval(lernzeitTakt, LZ.takt * 1000);
+}
+/* Summen über alle Geräte; filter(tag, ort) wählt aus. */
+function lernzeitSumme(filter = () => true) {
+  let s = 0;
+  for (const g of Object.values(Z.fp.lernzeit || {})) for (const [tag, orte] of Object.entries(g)) for (const [ort, sek] of Object.entries(orte)) if (filter(tag, ort)) s += sek;
+  return s;
+}
+function dauerText(sek) {
+  const m = Math.round(sek / 60);
+  if (m < 1) return sek > 0 ? 'unter 1 Min.' : '0 Min.';
+  const h = Math.floor(m / 60);
+  return h ? `${h} Std. ${m % 60} Min.` : `${m} Min.`;
+}
 
 /* Alte Speicherform (v1) in die neue übernehmen. */
 function aufbereiten(fp) {
@@ -344,20 +396,22 @@ async function ansichtKurs(kid) {
   const st = k.kapitel.reduce((a, c) => a + sterneVon(k.id, c.id), 0);
   const min = k.kapitel.reduce((a, c) => a + (c.dauer || 0), 0);
   const geplant = (k.geplant || []).slice(n);
+  const gelernt = lernzeitSumme((t, o) => o.startsWith(k.id + '/'));
   $('#inhalt').innerHTML = `
   <a class="zurueck" href="#/">‹ Bibliothek</a>
   <section class="held" style="background:${m.grund}">
     <div class="txt"><div class="lbl">${esc(k.kategorie || '')}</div><h1>${esc(k.titel)}</h1>
       ${k.beschreibung ? `<p>${esc(k.beschreibung)}</p>` : ''}
-      <div class="werte"><span><b>${n}</b> Kapitel</span><span><b>${min}</b> Minuten</span><span><b>${st}</b> / ${n * 3} Sterne</span>${k.stand ? `<span>Stand ${esc(k.stand)}</span>` : ''}</div></div>
+      <div class="werte"><span><b>${n}</b> Kapitel</span><span><b>${min}</b> Minuten</span><span><b>${st}</b> / ${n * 3} Sterne</span>${gelernt >= 60 ? `<span><b>${dauerText(gelernt)}</b> gelernt</span>` : ''}${k.stand ? `<span>Stand ${esc(k.stand)}</span>` : ''}</div></div>
     <div class="bild">${m.svg}</div>
   </section>
   <section class="kapliste">
     ${k.kapitel.map((c, i) => {
       const s = sterneVon(k.id, c.id);
       const fr = c.abschnitte.filter(a => a.typ === 'quiz').reduce((a, q) => a + q.fragen.length, 0);
+      const lz = lernzeitSumme((t, o) => o === schluessel(k.id, c.id));
       return `<a class="kap ${s ? 'fertig' : ''} ${s === 3 ? 'voll' : ''}" href="#/kapitel/${k.id}/${c.id}">
-        <div class="nr">${i + 1}</div><div><div class="t">${esc(c.titel)}</div><div class="m">${c.dauer || '?'} Min.${fr ? ` · ${fr} Fragen` : ''}${c.untertitel ? ` · ${esc(c.untertitel)}` : ''}</div></div>
+        <div class="nr">${i + 1}</div><div><div class="t">${esc(c.titel)}</div><div class="m">${c.dauer || '?'} Min.${fr ? ` · ${fr} Fragen` : ''}${lz >= 60 ? ` · ${dauerText(lz)} gelernt` : ''}${c.untertitel ? ` · ${esc(c.untertitel)}` : ''}</div></div>
         <div class="rechts">${sterneText(s)}<span class="knopf ${s ? 'zweit' : ''}" style="padding:10px 16px;font-size:14px">${s ? (s === 3 ? 'Nochmal' : 'Sterne holen') : 'Start'}</span></div></a>`;
     }).join('')}
     ${geplant.map((t, i) => `<div class="kap geplant"><div class="nr">${n + i + 1}</div><div><div class="t">${esc(t)}</div><div class="m">wird erstellt</div></div></div>`).join('')}
@@ -680,8 +734,26 @@ function ansichtAbzeichen() {
   $('#inhalt').innerHTML = `
   <div class="seitenkopf"><h1>Abzeichen und Ränge</h1><p>Du bist <b style="color:var(--text)">${esc(r.rang.name)}</b>${r.naechst ? `, noch ${r.fehlt} Sterne bis ${esc(r.naechst.name)}` : ', der höchste Rang'}. Sterne bekommst du in jedem Kapitel: halb richtig 1, ab 80 % 2, alles richtig 3.</p></div>
   <div class="abz" style="margin-bottom:28px">${RAENGE.map((x, j) => `<div class="a ${j > r.i ? 'zu' : ''}">${rangBild(j, j > r.i)}<div class="t">${esc(x.name)}</div><div class="w">ab ${x.ab} ★</div></div>`).join('')}</div>
+  ${lernzeitBlock()}
   <h2 class="h2">Abzeichen</h2>
   <div class="abz">${ABZEICHEN.map(a => { const o = a.pruef(s); return `<div class="a ${o ? '' : 'zu'}">${abzeichenBild(a, o)}<div class="t">${esc(a.t)}</div><div class="m">${esc(a.m)}</div>${o ? '<div class="w">erreicht</div>' : ''}</div>`; }).join('')}</div>`;
+}
+
+function lernzeitBlock() {
+  const heute = new Date(), tage = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(heute); d.setDate(d.getDate() - i); tage.push(d); }
+  const proTag = tage.map(d => lernzeitSumme(t => t === heuteSchluessel(d)));
+  const max = Math.max(60, ...proTag);
+  const woche = proTag.slice(-7).reduce((a, b) => a + b, 0);
+  const kurse = Z.kurse.map(k => ({t: k.titel, s: lernzeitSumme((t, o) => o.startsWith(k.id + '/'))})).filter(x => x.s >= 60).sort((a, b) => b.s - a.s);
+  const wt = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  return `<h2 class="h2">Lernzeit</h2>
+  <div class="lernzeit">
+    <div class="lz-zahlen"><div><b>${dauerText(proTag[13])}</b><span>heute</span></div><div><b>${dauerText(woche)}</b><span>letzte 7 Tage</span></div><div><b>${dauerText(lernzeitSumme())}</b><span>insgesamt</span></div></div>
+    <div class="lz-balken" role="img" aria-label="Lernzeit der letzten 14 Tage">${tage.map((d, i) => `<div class="lz-tag${i === 13 ? ' heute' : ''}" title="${d.getDate()}.${d.getMonth() + 1}.: ${dauerText(proTag[i])}"><i style="height:${Math.round(proTag[i] / max * 100)}%"></i><span>${wt[d.getDay()]}</span></div>`).join('')}</div>
+    ${kurse.length ? `<div class="lz-kurse">${kurse.map(x => `<div><span>${esc(x.t)}</span><b>${dauerText(x.s)}</b></div>`).join('')}</div>` : ''}
+    <p class="lz-hinweis">Gezählt wird nur, solange ein Kapitel offen ist und du dabei bist: Fenster im Vordergrund und eine Eingabe in den letzten 2 Minuten, bei einem Video 15 Minuten.</p>
+  </div>`;
 }
 
 /* ---------- Wiederholen ---------- */
@@ -909,6 +981,7 @@ async function start() {
   route();
   abgleichen(Z.modus === 'netz' && !Z.kurse.length);
   ziehenZumAktualisieren();
+  lernzeitStarten();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hatteAlten = !!navigator.serviceWorker.controller;
     let neuGeladen = false;

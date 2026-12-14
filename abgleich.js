@@ -78,7 +78,7 @@ const Abgleich = (() => {
   /* Fortschritt zusammenführen: nichts geht verloren, Bestwerte gewinnen. */
   function vereinen(a, b) {
     a = a || {}; b = b || {};
-    const z = {v: 2, kapitel: {}, falsch: {}, geloest: {}, zaehler: {}, bestellungen: [], merk: {}, gesehen: {}, zuletzt: null};
+    const z = {v: 2, kapitel: {}, falsch: {}, geloest: {}, zaehler: {}, bestellungen: [], merk: {}, gesehen: {}, lernzeit: {}, zuletzt: null};
     // Lesezeichen: je Folie gewinnt die jüngste Änderung (auch das Entfernen)
     for (const q of [a, b]) for (const [k, m] of Object.entries(q.merk || {})) if (!z.merk[k] || (m.t || '') > (z.merk[k].t || '')) z.merk[k] = Object.assign({}, m);
     for (const q of [a, b]) Object.assign(z.gesehen, q.gesehen || {});   // gesehene Neuigkeiten: einmal gesehen bleibt gesehen
@@ -98,6 +98,11 @@ const Abgleich = (() => {
     for (const q of [a, b]) for (const [g, w] of Object.entries(q.zaehler || {})) {
       const x = z.zaehler[g] || {};
       z.zaehler[g] = {nachgeholt: Math.max(x.nachgeholt || 0, w.nachgeholt || 0), richtig: Math.max(x.richtig || 0, w.richtig || 0)};
+    }
+    // Lernzeit je Gerät, Tag und Kapitel: Werte wachsen nur, also gewinnt der größere
+    for (const q of [a, b]) for (const [g, tage] of Object.entries(q.lernzeit || {})) for (const [tag, orte] of Object.entries(tage || {})) for (const [ort, s] of Object.entries(orte || {})) {
+      const gg = z.lernzeit[g] = z.lernzeit[g] || {}, tt = gg[tag] = gg[tag] || {};
+      tt[ort] = Math.max(tt[ort] || 0, s || 0);
     }
     const best = new Map();
     for (const q of [a, b]) for (const x of (q.bestellungen || [])) {
