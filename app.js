@@ -13,10 +13,40 @@ const scroller = () => document.scrollingElement || document.documentElement;
 const scrollPos = () => scroller().scrollTop;
 const scrollOben = () => scroller().scrollTo(0, 0);
 
-const RAENGE = [
-  {name: 'Zuckerkorn', ab: 0}, {name: 'Bonbon', ab: 50}, {name: 'Naschwerk', ab: 120},
-  {name: 'Konfiseur', ab: 250}, {name: 'Großmeister', ab: 400},
+/* ---------- Ränge ----------
+   Jede Stufe nennt nur ihren Abstand (Sterne) zur vorigen; die Schwelle ergibt sich daraus.
+   Die Abstände wachsen von 15 bis 1000. Nach der letzten Stufe geht es von selbst weiter
+   („Großmeister 2“, „Großmeister 3“ …, je ENDE_ABSTAND Sterne), es gibt also kein Ende.
+   Erweitern, wenn es viele Schulungen gibt: neue Stufen nur HINTEN anhängen, mit Abstand
+   ENDE_ABSTAND (1000) oder mehr, und ein Bild in RANGBILDER ergänzen. Nie vorhandene Abstände
+   ändern, sonst verliert jemand seinen Rang. Bei Abstand 1000 bekommt die neue Stufe genau die
+   Schwelle, die vorher „Großmeister 2“ hatte; niemand fällt zurück. */
+const STUFEN = [
+  {name: 'Zuckerkorn', abstand: 0, bild: 'zucker'},
+  {name: 'Kakaobohne', abstand: 15, bild: 'bohne'},
+  {name: 'Bonbon', abstand: 25, bild: 'bonbon'},
+  {name: 'Karamell', abstand: 35, bild: 'karamell'},
+  {name: 'Naschwerk', abstand: 55, bild: 'baer'},
+  {name: 'Praline', abstand: 80, bild: 'praline'},
+  {name: 'Trüffel', abstand: 120, bild: 'trueffel'},
+  {name: 'Chocolatier', abstand: 185, bild: 'tafel'},
+  {name: 'Konfiseur', abstand: 280, bild: 'muetze'},
+  {name: 'Hofkonditor', abstand: 430, bild: 'torte'},
+  {name: 'Meisterkonfiseur', abstand: 650, bild: 'besen'},
+  {name: 'Großmeister', abstand: 1000, bild: 'krone'},
 ];
+const ENDE_ABSTAND = 1000;
+
+/* Alle Stufen mit Schwelle „ab“, dazu so viele Fortsetzungsstufen, dass nach dem
+   aktuellen Rang immer noch einer kommt. */
+function rangListe(sterne = 0) {
+  let ab = 0;
+  const l = STUFEN.map(s => ({...s, ab: ab += s.abstand}));
+  const letzte = STUFEN[STUFEN.length - 1];
+  for (let n = 2; l[l.length - 1].ab <= sterne; n++)
+    l.push({...letzte, name: `${letzte.name} ${n}`, abstand: ENDE_ABSTAND, ab: l[l.length - 1].ab + ENDE_ABSTAND});
+  return l;
+}
 
 const ABZEICHEN = [
   {id: 'erstes', t: 'Erster Bissen', m: 'Das erste Kapitel abgeschlossen', farbe: '#8C5636', pruef: s => s.durchlaeufe >= 1},
@@ -54,18 +84,28 @@ const tafel = (z = 3, s = 3) => {
   return r;
 };
 
-function rangBild(i, zu) {
+function rangBild(stufe, zu) {
   if (zu) return `<svg viewBox="0 0 64 70" aria-hidden="true"><use href="#pSchild" fill="#262C55"/><rect x="22" y="32" width="20" height="16" rx="3" fill="#59628F"/><path d="M26 32v-5a6 6 0 0 1 12 0v5" fill="none" stroke="#59628F" stroke-width="3"/></svg>`;
-  const innen = [
-    `<g transform="translate(32,36)"><path d="M-11 -6l11 -6 11 6v13l-11 6 -11 -6z" fill="#F4F1EA"/><path d="M-11 -6l11 6 11 -6M0 0v13" stroke="#C9C2B4" stroke-width="1.2" fill="none"/><circle cx="-5" cy="-6" r="1.2" fill="#fff"/></g>`,
-    `<g transform="translate(32,35)"><path d="M-9 0l-9 -7v14z" fill="#FF8FB1"/><path d="M9 0l9 -7v14z" fill="#FF8FB1"/><ellipse rx="10" ry="8" fill="#FF5A8A"/><path d="M-6 -5q6 10 12 0" stroke="#fff" stroke-width="1.6" fill="none" opacity=".8"/></g>`,
-    `<g transform="translate(32,36)" fill="#FFB020"><circle cx="-6" cy="-13" r="3.2"/><circle cx="6" cy="-13" r="3.2"/><circle cy="-8" r="7"/><ellipse cy="4" rx="9" ry="9"/><circle cx="-9" cy="-1" r="3"/><circle cx="9" cy="-1" r="3"/><circle cx="-6" cy="12" r="3.4"/><circle cx="6" cy="12" r="3.4"/><circle cx="-2.5" cy="-9" r="1" fill="#7A4A00"/><circle cx="2.5" cy="-9" r="1" fill="#7A4A00"/></g>`,
-    `<g transform="translate(32,36)"><path d="M-11 4h22v8h-22z" fill="#E9EDF5"/><path d="M-12 4c-6 -2 -6 -12 1 -12c1 -6 9 -8 11 -3c3 -5 11 -3 11 3c7 0 7 10 1 12z" fill="#fff"/><path d="M-11 8h22" stroke="#C8CFDC" stroke-width="1.2"/></g>`,
-    `<g transform="translate(32,35)"><path d="M-16 6l4-16 7 9 5-13 5 13 7-9 4 16z" fill="url(#gGold)"/><rect x="-16" y="6" width="32" height="6" rx="2" fill="#E09A00"/></g>`,
-  ][i];
-  const grund = ['#2E4A6B', '#7A1E4A', 'url(#gRot)', '#1F6B5A', '#3A2E7A'][i];
-  return `<svg viewBox="0 0 64 70" aria-hidden="true"><use href="#pSchild" fill="${grund}"/><path d="M32 6L56 14.5V36C56 49.5 46 59 32 63.5 18 59 8 49.5 8 36V14.5Z" fill="none" stroke="${i >= 2 ? '#FFD27A' : '#A9744C'}" stroke-width="1.5"/>${innen}${i >= 2 ? '<path d="M8 50Q32 44 56 50L54 57Q32 51 10 57Z" fill="#FFC531"/>' : ''}</svg>`;
+  const b = RANGBILDER[stufe.bild] || RANGBILDER.krone;
+  const edel = stufe.abstand >= 55;   // ab Naschwerk goldener Rand und Band
+  return `<svg viewBox="0 0 64 70" aria-hidden="true"><use href="#pSchild" fill="${b.grund}"/><path d="M32 6L56 14.5V36C56 49.5 46 59 32 63.5 18 59 8 49.5 8 36V14.5Z" fill="none" stroke="${edel ? '#FFD27A' : '#A9744C'}" stroke-width="1.5"/>${b.innen}${edel ? '<path d="M8 50Q32 44 56 50L54 57Q32 51 10 57Z" fill="#FFC531"/>' : ''}</svg>`;
 }
+
+/* Symbole der Ränge, eigene Zeichnungen im Schild (Mitte bei 32/36). */
+const RANGBILDER = {
+  zucker: {grund: '#2E4A6B', innen: `<g transform="translate(32,36)"><path d="M-11 -6l11 -6 11 6v13l-11 6 -11 -6z" fill="#F4F1EA"/><path d="M-11 -6l11 6 11 -6M0 0v13" stroke="#C9C2B4" stroke-width="1.2" fill="none"/><circle cx="-5" cy="-6" r="1.2" fill="#fff"/></g>`},
+  bohne: {grund: '#24502E', innen: `<g transform="translate(32,35) rotate(-28)"><ellipse rx="9" ry="14" fill="#8C5636"/><path d="M0 -13q-4 13 0 26" stroke="#4A2816" stroke-width="1.8" fill="none"/><ellipse cx="-4" cy="-5" rx="2" ry="4.5" fill="#B9845A" opacity=".75"/></g>`},
+  bonbon: {grund: '#7A1E4A', innen: `<g transform="translate(32,35)"><path d="M-9 0l-9 -7v14z" fill="#FF8FB1"/><path d="M9 0l9 -7v14z" fill="#FF8FB1"/><ellipse rx="10" ry="8" fill="#FF5A8A"/><path d="M-6 -5q6 10 12 0" stroke="#fff" stroke-width="1.6" fill="none" opacity=".8"/></g>`},
+  karamell: {grund: '#5A3A12', innen: `<g transform="translate(32,37) rotate(-8)"><rect x="-11" y="-9" width="22" height="19" rx="4" fill="#B8681A"/><rect x="-11" y="-13" width="22" height="19" rx="4" fill="#F0A93B"/><path d="M-6 -9h8" stroke="#FFE3A8" stroke-width="2.2" stroke-linecap="round"/><path d="M-9 6q4 6 8 0" stroke="#F0A93B" stroke-width="3" stroke-linecap="round" fill="none"/></g>`},
+  baer: {grund: 'url(#gRot)', innen: `<g transform="translate(32,36)" fill="#FFB020"><circle cx="-6" cy="-13" r="3.2"/><circle cx="6" cy="-13" r="3.2"/><circle cy="-8" r="7"/><ellipse cy="4" rx="9" ry="9"/><circle cx="-9" cy="-1" r="3"/><circle cx="9" cy="-1" r="3"/><circle cx="-6" cy="12" r="3.4"/><circle cx="6" cy="12" r="3.4"/><circle cx="-2.5" cy="-9" r="1" fill="#7A4A00"/><circle cx="2.5" cy="-9" r="1" fill="#7A4A00"/></g>`},
+  praline: {grund: '#3E2A5A', innen: `<g transform="translate(32,36)"><path d="M-13 2h26l-3 10h-20z" fill="#E9EDF5"/><path d="M-9 3v8M-4 3v9M1 3v9M6 3v8" stroke="#C8CFDC" stroke-width="1"/><path d="M-12 3a12 12 0 0 1 24 0z" fill="url(#gChoc)"/><path d="M-8 -4q2 -3 4 0t4 0t4 0t4 0" stroke="#F4E3C8" stroke-width="1.5" fill="none"/></g>`},
+  trueffel: {grund: '#1E2A3E', innen: `<g transform="translate(32,36)"><circle r="12" fill="#3A1E10"/><circle cx="-4" cy="-4" r="5" fill="#5A3220"/><g fill="#A9744C"><circle cx="5" cy="-6" r="1.1"/><circle cx="-6" cy="5" r="1.1"/><circle cx="6" cy="5" r="1.1"/><circle cx="0" cy="8" r="1.1"/><circle cx="-8" cy="-1" r="1.1"/><circle cx="1" cy="-1" r="1.1"/><circle cx="8" cy="-1" r="1.1"/></g></g>`},
+  tafel: {grund: '#6B3E26', innen: `<g transform="translate(32,36) rotate(-12)"><rect x="-14" y="-9" width="28" height="22" rx="3" fill="#2A140A"/><rect x="-14" y="-12" width="28" height="22" rx="3" fill="url(#gChoc)"/><g fill="url(#gChocD)" stroke="#A06C48" stroke-width=".8"><rect x="-12" y="-10" width="7" height="8" rx="1.5"/><rect x="-3.5" y="-10" width="7" height="8" rx="1.5"/><rect x="5" y="-10" width="7" height="8" rx="1.5"/><rect x="-12" y="0" width="7" height="8" rx="1.5"/><rect x="-3.5" y="0" width="7" height="8" rx="1.5"/><rect x="5" y="0" width="7" height="8" rx="1.5"/></g></g>`},
+  muetze: {grund: '#1F6B5A', innen: `<g transform="translate(32,36)"><path d="M-11 4h22v8h-22z" fill="#E9EDF5"/><path d="M-12 4c-6 -2 -6 -12 1 -12c1 -6 9 -8 11 -3c3 -5 11 -3 11 3c7 0 7 10 1 12z" fill="#fff"/><path d="M-11 8h22" stroke="#C8CFDC" stroke-width="1.2"/></g>`},
+  torte: {grund: '#7A1E2E', innen: `<g transform="translate(32,37)"><rect x="-14" y="1" width="28" height="11" rx="2" fill="#FFF3E0"/><rect x="-9" y="-8" width="18" height="10" rx="2" fill="#FFE0EC"/><path d="M-14 4q3.5 4 7 0t7 0t7 0t7 0M-9 -5q3 3 6 0t6 0t6 0" stroke="#FF8FB1" stroke-width="1.6" fill="none"/><circle cy="-12" r="3.2" fill="#ED1C24"/><path d="M0 -15q2 -3 4 -3" stroke="#2BD9A8" stroke-width="1.4" fill="none"/></g>`},
+  besen: {grund: '#16304A', innen: `<g transform="translate(32,37) rotate(-22)"><rect x="-1.8" y="3" width="3.6" height="13" rx="1.8" fill="#E09A00"/><g fill="none" stroke="url(#gGold)" stroke-width="1.8"><path d="M0 3c-9 -4 -8 -19 0 -19s9 15 0 19"/><path d="M0 3c-4 -4 -4 -19 0 -19s4 15 0 19"/><path d="M0 3v-19"/></g></g><use href="#pStern" transform="translate(46,22) scale(.45)" fill="#FFC531"/>`},
+  krone: {grund: '#3A2E7A', innen: `<g transform="translate(32,35)"><path d="M-16 6l4-16 7 9 5-13 5 13 7-9 4 16z" fill="url(#gGold)"/><rect x="-16" y="6" width="32" height="6" rx="2" fill="#E09A00"/></g>`},
+};
 
 const MOTIVE = {
   tafel: {grund: 'linear-gradient(135deg,#6B3E26,#2A140A)', svg: `<svg width="150" height="104" viewBox="0 0 150 104" aria-hidden="true"><g transform="translate(72,54) rotate(-10)"><rect x="-50" y="-30" width="100" height="66" rx="8" fill="#2A140A"/><g fill="url(#gChocD)" stroke="#A06C48" stroke-width="1"><rect x="-50" y="-34" width="100" height="66" rx="8" fill="url(#gChoc)"/>${tafel(3, 3).replace(/-42/g, '-46')}</g></g><g transform="translate(122,26) rotate(12)"><rect x="-13" y="-10" width="26" height="22" rx="4" fill="#2A140A"/><rect x="-13" y="-13" width="26" height="22" rx="4" fill="url(#gChoc)" stroke="#B07850"/><use href="#pStern" transform="translate(0,-2) scale(.75)" fill="url(#gGold)"/></g></svg>`},
@@ -265,9 +305,10 @@ function statistik() {
 
 function rangInfo(sterne) {
   let i = 0;
-  RAENGE.forEach((r, j) => { if (sterne >= r.ab) i = j; });
-  const naechst = RAENGE[i + 1];
-  return {i, rang: RAENGE[i], naechst, fehlt: naechst ? naechst.ab - sterne : 0};
+  const liste = rangListe(sterne);
+  liste.forEach((r, j) => { if (sterne >= r.ab) i = j; });
+  const naechst = liste[i + 1];
+  return {i, liste, rang: liste[i], naechst, fehlt: naechst ? naechst.ab - sterne : 0};
 }
 
 const sterneText = n => `<span class="sterne" aria-label="${n} von 3 Sternen">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
@@ -293,8 +334,11 @@ function ansichtBibliothek() {
   navMarkieren('bibliothek');
   const s = statistik();
   const r = rangInfo(s.sterne);
+  // Auf der Startseite nur ein Fenster von 5 Rängen um den aktuellen herum (2 davor, 2 danach).
+  const L = r.liste, von = Math.max(0, Math.min(r.i - 2, L.length - 5));
+  const fenster = L.slice(von, von + 5).map((x, k) => ({...x, j: von + k}));
   const anteil = j => {
-    const a = RAENGE[j].ab, b = RAENGE[j + 1] ? RAENGE[j + 1].ab : a + 200;
+    const a = L[j].ab, b = L[j + 1] ? L[j + 1].ab : a + ENDE_ABSTAND;
     return Math.max(0, Math.min(1, (s.sterne - a) / (b - a)));
   };
 
@@ -326,9 +370,9 @@ function ansichtBibliothek() {
 
   $('#inhalt').innerHTML = `
   <section class="raenge" aria-label="Dein Rang">
-    <div class="rangreihe">${RAENGE.map((x, j) => `<div class="rang ${j === r.i ? 'akt' : ''} ${j > r.i ? 'zu' : ''}">${rangBild(j, j > r.i)}${esc(x.name)}</div>`).join('')}</div>
-    <div class="rangbalken">${RAENGE.map((x, j) => `<i><b style="width:${anteil(j) * 100}%"></b></i>`).join('')}</div>
-    <div class="rangmarken">${RAENGE.map((x, j) => j === r.i ? `<span><span class="akt">${s.sterne} ★</span></span>` : `<span>${x.ab}</span>`).join('')}</div>
+    <div class="rangreihe">${fenster.map(x => `<div class="rang ${x.j === r.i ? 'akt' : ''} ${x.j > r.i ? 'zu' : ''}">${rangBild(x, x.j > r.i)}${esc(x.name)}</div>`).join('')}</div>
+    <div class="rangbalken">${fenster.map(x => `<i><b style="width:${anteil(x.j) * 100}%"></b></i>`).join('')}</div>
+    <div class="rangmarken">${fenster.map(x => x.j === r.i ? `<span><span class="akt">${s.sterne} ★</span></span>` : `<span>${x.ab}</span>`).join('')}</div>
   </section>
 
   <section class="raster">
@@ -733,7 +777,7 @@ function ansichtAbzeichen() {
   const r = rangInfo(s.sterne);
   $('#inhalt').innerHTML = `
   <div class="seitenkopf"><h1>Abzeichen und Ränge</h1><p>Du bist <b style="color:var(--text)">${esc(r.rang.name)}</b>${r.naechst ? `, noch ${r.fehlt} Sterne bis ${esc(r.naechst.name)}` : ', der höchste Rang'}. Sterne bekommst du in jedem Kapitel: halb richtig 1, ab 80 % 2, alles richtig 3.</p></div>
-  <div class="abz" style="margin-bottom:28px">${RAENGE.map((x, j) => `<div class="a ${j > r.i ? 'zu' : ''}">${rangBild(j, j > r.i)}<div class="t">${esc(x.name)}</div><div class="w">ab ${x.ab} ★</div></div>`).join('')}</div>
+  <div class="abz" style="margin-bottom:28px">${r.liste.map((x, j) => `<div class="a ${j > r.i ? 'zu' : ''}">${rangBild(x, j > r.i)}<div class="t">${esc(x.name)}</div><div class="w">ab ${x.ab} ★</div></div>`).join('')}</div>
   ${lernzeitBlock()}
   <h2 class="h2">Abzeichen</h2>
   <div class="abz">${ABZEICHEN.map(a => { const o = a.pruef(s); return `<div class="a ${o ? '' : 'zu'}">${abzeichenBild(a, o)}<div class="t">${esc(a.t)}</div><div class="m">${esc(a.m)}</div>${o ? '<div class="w">erreicht</div>' : ''}</div>`; }).join('')}</div>`;
