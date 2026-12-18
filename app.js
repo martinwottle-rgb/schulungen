@@ -377,18 +377,105 @@ function toast(t) {
   clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('da'), 2600);
 }
 
+/* ---------- Rangleiste und Aufstiegsanimation ----------
+   rangHtml(ziel, anzeige): Fenster von 5 Rängen um den Rang bei „ziel“ Sternen, gezeigt im Stand „anzeige“.
+   rangAnimieren(box, von, nach): Leiste läuft von „von“ bis „nach“ Sterne; an jeder Schwelle springt das
+   Schloss auf, das neue Abzeichen wächst mit Funkenkranz nach vorn. Bei neuem Rang zum Schluss Text und Konfetti.
+   Bei „Bewegung reduzieren“ springt alles sofort in den Endstand.
+   Gemerkt wird je Gerät in localStorage (RANG_GESEHEN), welcher Sternestand zuletzt gezeigt wurde. */
+const RANG_GESEHEN = 'schulungen.rangGesehen';
+const rangGesehen = () => { const v = localStorage.getItem(RANG_GESEHEN); return v === null ? null : Number(v); };
+const rangGesehenSetzen = n => localStorage.setItem(RANG_GESEHEN, String(n));
+
+function rangFenster(sterne) {
+  const r = rangInfo(sterne), L = r.liste, von = Math.max(0, Math.min(r.i - 2, L.length - 5));
+  return {r, L, fenster: L.slice(von, von + 5).map((x, k) => ({...x, j: von + k}))};
+}
+const rangAnteil = (L, j, s) => {
+  const a = L[j].ab, b = L[j + 1] ? L[j + 1].ab : a + TITEL_ABSTAND;
+  return Math.max(0, Math.min(1, (s - a) / (b - a)));
+};
+const rangMarke = (x, i, s) => x.j === i ? `<span class="akt"><span class="zz">${s}</span> ★</span>` : `${x.ab}`;
+
+function rangHtml(ziel, anzeige = ziel) {
+  const {L, fenster} = rangFenster(ziel);
+  const i = rangInfo(anzeige).i;
+  return `<section class="raenge" aria-label="Dein Rang">
+    <div class="rangreihe">${fenster.map(x => `<div class="rang ${x.j === i ? 'akt' : ''} ${x.j > i ? 'zu' : ''}" data-j="${x.j}">${rangBild(x, x.j > i)}<span class="rn">${esc(x.name)}</span></div>`).join('')}</div>
+    <div class="rangbalken">${fenster.map(x => `<i><b data-j="${x.j}" style="width:${rangAnteil(L, x.j, anzeige) * 100}%"></b></i>`).join('')}</div>
+    <div class="rangmarken">${fenster.map(x => `<span data-j="${x.j}">${rangMarke(x, i, anzeige)}</span>`).join('')}</div>
+    <div class="aufstiegtext" aria-live="polite"></div>
+  </section>`;
+}
+
+async function rangAnimieren(box, von, nach) {
+  if (!box || nach <= von) return;
+  const {L} = rangFenster(nach);
+  const iVon = rangInfo(von).i, iNach = rangInfo(nach).i;
+  const text = box.querySelector('.aufstiegtext');
+  const neuText = () => { if (iNach > iVon && text) { text.innerHTML = `Neuer Rang: <b>${esc(L[iNach].name)}</b>`; text.classList.add('da'); } };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    box.outerHTML = rangHtml(nach); const b2 = $('.raenge'); if (b2 && iNach > iVon) { const t = b2.querySelector('.aufstiegtext'); t.innerHTML = `Neuer Rang: <b>${esc(L[iNach].name)}</b>`; t.classList.add('da'); }
+    return;
+  }
+  const warte = ms => new Promise(r => setTimeout(r, ms));
+  const zahl = () => box.querySelector('.rangmarken .zz');
+  const zaehlen = (a, b, ms) => new Promise(fertig => {
+    const t0 = performance.now();
+    const schritt = t => {
+      const p = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+      const z = zahl(); if (z) z.textContent = Math.round(a + (b - a) * e);
+      p < 1 ? requestAnimationFrame(schritt) : fertig();
+    };
+    requestAnimationFrame(schritt);
+  });
+  box.classList.add('laeuft');
+  await warte(350);
+  let s = von;
+  for (let j = iVon; j <= iNach; j++) {
+    const ende = j < iNach ? L[j + 1].ab : nach;
+    const balken = box.querySelector(`.rangbalken b[data-j="${j}"]`);
+    const ms = Math.round(450 + 900 * Math.max(0, rangAnteil(L, j, ende) - rangAnteil(L, j, s)));
+    if (balken) {
+      balken.style.transition = `width ${ms}ms cubic-bezier(.33,.8,.3,1)`;
+      balken.classList.add('glimmt');
+      requestAnimationFrame(() => { balken.style.width = rangAnteil(L, j, ende) * 100 + '%'; });
+    }
+    await zaehlen(s, ende, ms);
+    if (balken) balken.classList.remove('glimmt');
+    s = ende;
+    if (j < iNach) await rangAufsteigen(box, L, j, j + 1, s);
+  }
+  box.classList.remove('laeuft');
+  if (iNach > iVon) { neuText(); konfetti(3); }
+}
+
+async function rangAufsteigen(box, L, alt, neu, s) {
+  const altEl = box.querySelector(`.rang[data-j="${alt}"]`), neuEl = box.querySelector(`.rang[data-j="${neu}"]`);
+  if (altEl) altEl.classList.remove('akt');
+  const mAlt = box.querySelector(`.rangmarken [data-j="${alt}"]`), mNeu = box.querySelector(`.rangmarken [data-j="${neu}"]`);
+  if (mAlt) mAlt.textContent = L[alt].ab;
+  if (mNeu) mNeu.innerHTML = `<span class="akt"><span class="zz">${s}</span> ★</span>`;
+  if (neuEl) {
+    neuEl.querySelector('svg').outerHTML = rangBild({...L[neu]}, false);
+    neuEl.classList.remove('zu');
+    neuEl.classList.add('akt', 'aufstieg');
+    const f = document.createElement('div'); f.className = 'funken';
+    for (let k = 0; k < 14; k++) { const i = document.createElement('i'); i.style.setProperty('--w', `${k * 360 / 14}deg`); i.style.animationDelay = `${(k % 2) * 60}ms`; f.appendChild(i); }
+    neuEl.appendChild(f);
+    setTimeout(() => { f.remove(); neuEl.classList.remove('aufstieg'); }, 1400);
+  }
+  await new Promise(r => setTimeout(r, 950));
+}
+
 /* ---------- Bibliothek ---------- */
 function ansichtBibliothek() {
   navMarkieren('bibliothek');
   const s = statistik();
-  const r = rangInfo(s.sterne);
-  // Auf der Startseite nur ein Fenster von 5 Rängen um den aktuellen herum (2 davor, 2 danach).
-  const L = r.liste, von = Math.max(0, Math.min(r.i - 2, L.length - 5));
-  const fenster = L.slice(von, von + 5).map((x, k) => ({...x, j: von + k}));
-  const anteil = j => {
-    const a = L[j].ab, b = L[j + 1] ? L[j + 1].ab : a + TITEL_ABSTAND;
-    return Math.max(0, Math.min(1, (s.sterne - a) / (b - a)));
-  };
+  // Rangleiste: sind seit dem letzten Besuch Sterne dazugekommen, läuft sie vom alten Stand nach.
+  const gesehen = rangGesehen();
+  const startSterne = gesehen === null ? s.sterne : Math.min(gesehen, s.sterne);
+  rangGesehenSetzen(s.sterne);
 
   // Weiterlernen: zuletzt bearbeitetes Kurs/Kapitel, sonst erstes offenes
   let weiter = null;
@@ -417,11 +504,7 @@ function ansichtBibliothek() {
   const offeneBest = Z.bestellungen.filter(b => b.status === 'offen' || b.status === 'in Arbeit');
 
   $('#inhalt').innerHTML = `
-  <section class="raenge" aria-label="Dein Rang">
-    <div class="rangreihe">${fenster.map(x => `<div class="rang ${x.j === r.i ? 'akt' : ''} ${x.j > r.i ? 'zu' : ''}">${rangBild(x, x.j > r.i)}${esc(x.name)}</div>`).join('')}</div>
-    <div class="rangbalken">${fenster.map(x => `<i><b style="width:${anteil(x.j) * 100}%"></b></i>`).join('')}</div>
-    <div class="rangmarken">${fenster.map(x => x.j === r.i ? `<span><span class="akt">${s.sterne} ★</span></span>` : `<span>${x.ab}</span>`).join('')}</div>
-  </section>
+  ${rangHtml(s.sterne, startSterne)}
 
   <section class="raster">
     <div class="kachel weiter">
@@ -461,6 +544,7 @@ function ansichtBibliothek() {
   </section>`;
 
   document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { Z.filter = b.dataset.filter; ansichtBibliothek(); });
+  if (startSterne < s.sterne) rangAnimieren($('#inhalt .raenge'), startSterne, s.sterne);
 }
 
 function weltKarte(k) {
@@ -774,12 +858,15 @@ function kapitelEnde() {
   const alt = Z.fp.kapitel[key] || {sterne: 0, versuche: 0, bestAnteil: 0};
   const neuBest = sterne > alt.sterne;
   const vorher = ABZEICHEN.filter(a => a.pruef(statistik())).map(a => a.id);
+  const sterneVor = statistik().sterne;
   Z.fp.kapitel[key] = {sterne: Math.max(alt.sterne, sterne), versuche: (alt.versuche || 0) + 1,
     bestAnteil: Math.max(alt.bestAnteil || 0, anteil), zuletzt: new Date().toISOString()};
   zaehler().richtig += L.richtig;
   Z.fp.zuletzt = key;
   speichern();
   const neueAbz = ABZEICHEN.filter(a => a.pruef(statistik()) && !vorher.includes(a.id));
+  const sterneNach = statistik().sterne;
+  const aufstieg = rangInfo(sterneNach).i > rangInfo(sterneVor).i;
   kopfAktualisieren();
 
   const idx = L.k.kapitel.indexOf(L.c);
@@ -789,6 +876,7 @@ function kapitelEnde() {
     <h2>${sterne === 3 ? 'Perfekt!' : sterne ? 'Kapitel geschafft!' : 'Noch einmal versuchen?'}</h2>
     <p class="leer">${L.gespickt && anteil >= 1 ? 'Alle Fragen richtig, aber du bist im Quiz zurückgegangen: höchstens 2 Sterne. ' : ''}${sterne === 3 ? 'Alle Fragen richtig.' : sterne ? `Wiederhole das Kapitel, um ${3 - sterne === 1 ? 'den dritten Stern' : 'alle 3 Sterne'} zu holen.` : 'Für den ersten Stern brauchst du mindestens die Hälfte richtig.'}${neuBest && alt.sterne ? ' Neuer Bestwert!' : ''}</p>
     <div class="endwerte"><div><b>${L.richtig} / ${L.fragen}</b><span>richtig</span></div><div><b>${Math.round(anteil * 100)} %</b><span>Trefferquote</span></div><div><b>${Z.fp.kapitel[key].sterne} ★</b><span>Bestwert im Kapitel</span></div></div>
+    ${aufstieg ? `<div class="kachel rangauf">${rangHtml(sterneNach, sterneVor)}</div>` : ''}
     ${neueAbz.map(a => `<div class="kachel" style="display:flex;align-items:center;gap:14px;text-align:left"><div style="width:60px">${abzeichenBild(a, true)}</div><div><div class="lbl">Neues Abzeichen</div><b style="font-size:17px">${esc(a.t)}</b><div class="leer" style="font-size:13px">${esc(a.m)}</div></div></div>`).join('')}
     <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:10px">
       ${sterne < 3 ? `<button class="knopf zweit" id="nochmal">Nochmal</button>` : ''}
@@ -796,6 +884,11 @@ function kapitelEnde() {
       ${naechstes ? `<a class="knopf" href="#/kapitel/${L.k.id}/${naechstes.id}">Nächstes Kapitel ▸</a>` : ''}
     </div></div></div>`;
   if (sterne > 0) konfetti(sterne);
+  if (aufstieg) {
+    // erst die Kapitelsterne, dann läuft die Rangleiste; die Startseite wiederholt es nicht
+    rangGesehenSetzen(sterneNach);
+    setTimeout(() => rangAnimieren($('.rangauf .raenge'), sterneVor, sterneNach), 1500);
+  }
   const nochmal = $('#nochmal');
   if (nochmal) nochmal.onclick = () => ansichtKapitel(L.k.id, L.c.id);
   document.body.classList.remove('lernen');

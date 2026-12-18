@@ -70,6 +70,27 @@ body.lernen .kopf,body.lernen .tableiste{display:none}
 .rangmarken{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:600}
 .rangmarken span{width:20%;text-align:center}
 .rangmarken .akt{color:#3A2500;background:var(--gold);border-radius:10px;padding:2px 8px;width:auto;margin:0 auto}
+/* Rangaufstieg */
+.rang{position:relative}
+.rang svg{transition:width .55s var(--ease),height .55s var(--ease),transform .4s var(--ease),filter .55s}
+.rang .rn{transition:font-size .4s var(--ease)}
+.rang.aufstieg svg{animation:aufstieg .9s cubic-bezier(.2,.9,.25,1.25) both}
+.rang.aufstieg::before{content:"";position:absolute;left:50%;top:38%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;background:radial-gradient(circle,rgba(255,210,122,.55) 0%,rgba(255,197,49,.18) 40%,transparent 70%);animation:glanz 1.3s ease-out both;pointer-events:none}
+@keyframes aufstieg{0%{transform:scale(.45) rotate(-14deg);filter:brightness(2.2) drop-shadow(0 0 0 rgba(255,197,49,0))}55%{transform:scale(1.22) rotate(5deg);filter:brightness(1.4) drop-shadow(0 0 22px rgba(255,197,49,.8))}100%{transform:none}}
+@keyframes glanz{0%{opacity:0;transform:scale(.3)}35%{opacity:1}100%{opacity:0;transform:scale(1.5)}}
+.funken{position:absolute;left:50%;top:38%;width:0;height:0;pointer-events:none}
+.funken i{position:absolute;left:-2px;top:-7px;width:4px;height:14px;border-radius:2px;background:linear-gradient(var(--gold),#FF8A3C);opacity:0;animation:funke .85s ease-out forwards}
+.funken i:nth-child(3n){background:linear-gradient(#fff,var(--gold));height:9px}
+@keyframes funke{0%{opacity:1;transform:rotate(var(--w)) translateY(-18px) scaleY(.3)}70%{opacity:1}100%{opacity:0;transform:rotate(var(--w)) translateY(-92px) scaleY(1)}}
+.rangbalken b.glimmt{overflow:hidden}
+.rangbalken b.glimmt::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:glimmen .7s linear infinite}
+@keyframes glimmen{from{background-position:-60% 0}to{background-position:160% 0}}
+.raenge.laeuft .rangmarken .akt{box-shadow:0 0 0 4px rgba(255,197,49,.22);transition:box-shadow .3s}
+.aufstiegtext{text-align:center;font-weight:700;font-size:18px;color:var(--gold);height:0;opacity:0;transform:translateY(8px) scale(.96);transition:opacity .5s var(--ease),transform .5s var(--ease),height .5s var(--ease),margin .5s}
+.aufstiegtext.da{opacity:1;transform:none;height:28px;margin-top:12px}
+.aufstiegtext b{color:var(--text)}
+.rangauf{margin:6px 0 4px;padding:8px 6px 10px;overflow:hidden}
+.rangauf .raenge{padding:6px 0 0}
 
 /* Kacheln */
 .raster{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:16px;margin:22px 0 30px}
