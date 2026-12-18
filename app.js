@@ -14,37 +14,65 @@ const scrollPos = () => scroller().scrollTop;
 const scrollOben = () => scroller().scrollTo(0, 0);
 
 /* ---------- Ränge ----------
-   Jede Stufe nennt nur ihren Abstand (Sterne) zur vorigen; die Schwelle ergibt sich daraus.
-   Die Abstände wachsen von 15 bis 1000. Nach der letzten Stufe geht es von selbst weiter
-   („Großmeister 2“, „Großmeister 3“ …, je ENDE_ABSTAND Sterne), es gibt also kein Ende.
-   Erweitern, wenn es viele Schulungen gibt: neue Stufen nur HINTEN anhängen, mit Abstand
-   ENDE_ABSTAND (1000) oder mehr, und ein Bild in RANGBILDER ergänzen. Nie vorhandene Abstände
-   ändern, sonst verliert jemand seinen Rang. Bei Abstand 1000 bekommt die neue Stufe genau die
-   Schwelle, die vorher „Großmeister 2“ hatte; niemand fällt zurück. */
+   1) Eigene Ränge bis 2500 Sterne (STUFEN, Schwelle „ab“). Bis 1000 Sterne liegen höchstens
+      100 Sterne zwischen zwei Rängen, danach werden die Abschnitte größer.
+   2) Danach Titel mit Stufen: Großmeister, Großmeister II, Großmeister III, Guru, Guru II …
+      Jede Titelstufe kostet TITEL_ABSTAND Sterne. Nach dem letzten Titel zählt dieser einfach
+      weiter (Mythos IV, V, …), es gibt also kein Ende.
+   Erweitern, wenn es viele Schulungen gibt: einen neuen Titel HINTEN an TITEL anhängen und ein
+   Bild in RANGBILDER zeichnen. Vorhandene Schwellen nie ändern. Wer schon über der Schwelle des
+   neuen Titels liegt, behält seine Sternzahl; nur der Name seiner Stufe ändert sich. */
 const STUFEN = [
-  {name: 'Zuckerkorn', abstand: 0, bild: 'zucker'},
-  {name: 'Kakaobohne', abstand: 15, bild: 'bohne'},
-  {name: 'Bonbon', abstand: 25, bild: 'bonbon'},
-  {name: 'Karamell', abstand: 35, bild: 'karamell'},
-  {name: 'Naschwerk', abstand: 55, bild: 'baer'},
-  {name: 'Praline', abstand: 80, bild: 'praline'},
-  {name: 'Trüffel', abstand: 120, bild: 'trueffel'},
-  {name: 'Chocolatier', abstand: 185, bild: 'tafel'},
-  {name: 'Konfiseur', abstand: 280, bild: 'muetze'},
-  {name: 'Hofkonditor', abstand: 430, bild: 'torte'},
-  {name: 'Meisterkonfiseur', abstand: 650, bild: 'besen'},
-  {name: 'Großmeister', abstand: 1000, bild: 'krone'},
+  {name: 'Zuckerkorn', ab: 0, bild: 'zucker'},
+  {name: 'Kakaobohne', ab: 15, bild: 'bohne'},
+  {name: 'Haselnuss', ab: 35, bild: 'nuss'},
+  {name: 'Mandel', ab: 60, bild: 'mandel'},
+  {name: 'Bonbon', ab: 90, bild: 'bonbon'},
+  {name: 'Lolli', ab: 125, bild: 'lolli'},
+  {name: 'Karamell', ab: 165, bild: 'karamell'},
+  {name: 'Naschwerk', ab: 210, bild: 'baer'},
+  {name: 'Lakritz', ab: 260, bild: 'lakritz'},
+  {name: 'Waffel', ab: 315, bild: 'waffel'},
+  {name: 'Keks', ab: 375, bild: 'keks'},
+  {name: 'Marzipan', ab: 440, bild: 'marzipan'},
+  {name: 'Nougat', ab: 510, bild: 'nougat'},
+  {name: 'Praline', ab: 585, bild: 'praline'},
+  {name: 'Trüffel', ab: 665, bild: 'trueffel'},
+  {name: 'Baumkuchen', ab: 750, bild: 'baumkuchen'},
+  {name: 'Chocolatier', ab: 840, bild: 'tafel'},
+  {name: 'Konfiseur', ab: 935, bild: 'muetze'},
+  {name: 'Patissier', ab: 1035, bild: 'spritzbeutel'},
+  {name: 'Hofkonditor', ab: 1200, bild: 'torte'},
+  {name: 'Chefkonditor', ab: 1400, bild: 'chefmuetze'},
+  {name: 'Meisterkonfiseur', ab: 1600, bild: 'besen'},
+  {name: 'Zuckerbaron', ab: 1850, bild: 'zylinder'},
+  {name: 'Schokoladenkönig', ab: 2150, bild: 'krone'},
+  {name: 'Kakaokaiser', ab: 2500, bild: 'kaiserkrone'},
 ];
-const ENDE_ABSTAND = 1000;
+const TITEL = [
+  {name: 'Großmeister', bild: 'orden'},
+  {name: 'Guru', bild: 'lotus'},
+  {name: 'Koryphäe', bild: 'lorbeer'},
+  {name: 'Legende', bild: 'strahlstern'},
+  {name: 'Mythos', bild: 'flamme'},
+];
+const TITEL_START = 3000, TITEL_ABSTAND = 500, TITEL_STUFEN = 3;
+const ROEMISCH = n => [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
+  .reduce((s, [w, z]) => { while (n >= w) { s += z; n -= w; } return s; }, '');
 
-/* Alle Stufen mit Schwelle „ab“, dazu so viele Fortsetzungsstufen, dass nach dem
-   aktuellen Rang immer noch einer kommt. */
+/* Alle Ränge mit Schwelle „ab“ und Stufe (0 = ohne Zahl). Es kommen so viele Titelstufen dazu,
+   dass nach dem aktuellen Rang immer noch einer folgt. */
 function rangListe(sterne = 0) {
-  let ab = 0;
-  const l = STUFEN.map(s => ({...s, ab: ab += s.abstand}));
-  const letzte = STUFEN[STUFEN.length - 1];
-  for (let n = 2; l[l.length - 1].ab <= sterne; n++)
-    l.push({...letzte, name: `${letzte.name} ${n}`, abstand: ENDE_ABSTAND, ab: l[l.length - 1].ab + ENDE_ABSTAND});
+  const l = STUFEN.map(s => ({...s, stufe: 0}));
+  let n = 0;
+  const titelStufe = () => {
+    const t = Math.min(Math.floor(n / TITEL_STUFEN), TITEL.length - 1);
+    const st = n - t * TITEL_STUFEN;
+    const r = {...TITEL[t], stufe: st, ab: TITEL_START + n * TITEL_ABSTAND};
+    if (st) r.name = `${r.name} ${ROEMISCH(st + 1)}`;
+    n++; return r;
+  };
+  while (n < TITEL.length * TITEL_STUFEN || l[l.length - 1].ab <= sterne) l.push(titelStufe());
   return l;
 }
 
@@ -87,24 +115,44 @@ const tafel = (z = 3, s = 3) => {
 function rangBild(stufe, zu) {
   if (zu) return `<svg viewBox="0 0 64 70" aria-hidden="true"><use href="#pSchild" fill="#262C55"/><rect x="22" y="32" width="20" height="16" rx="3" fill="#59628F"/><path d="M26 32v-5a6 6 0 0 1 12 0v5" fill="none" stroke="#59628F" stroke-width="3"/></svg>`;
   const b = RANGBILDER[stufe.bild] || RANGBILDER.krone;
-  const edel = stufe.abstand >= 55;   // ab Naschwerk goldener Rand und Band
-  return `<svg viewBox="0 0 64 70" aria-hidden="true"><use href="#pSchild" fill="${b.grund}"/><path d="M32 6L56 14.5V36C56 49.5 46 59 32 63.5 18 59 8 49.5 8 36V14.5Z" fill="none" stroke="${edel ? '#FFD27A' : '#A9744C'}" stroke-width="1.5"/>${b.innen}${edel ? '<path d="M8 50Q32 44 56 50L54 57Q32 51 10 57Z" fill="#FFC531"/>' : ''}</svg>`;
+  const edel = stufe.ab >= 210;   // ab Naschwerk goldener Rand und Band
+  const rz = stufe.stufe ? ROEMISCH(stufe.stufe + 1) : '';
+  const zahl = rz ? `<rect x="${32 - (5 + 3 * rz.length)}" y="54" width="${2 * (5 + 3 * rz.length)}" height="13" rx="6.5" fill="#FFC531" stroke="#3A2500" stroke-width="1.2"/><text x="32" y="63.8" font-size="10" font-weight="900" text-anchor="middle" fill="#3A2500">${rz}</text>` : '';
+  return `<svg viewBox="0 0 64 70" aria-hidden="true"><use href="#pSchild" fill="${b.grund}"/><path d="M32 6L56 14.5V36C56 49.5 46 59 32 63.5 18 59 8 49.5 8 36V14.5Z" fill="none" stroke="${edel ? '#FFD27A' : '#A9744C'}" stroke-width="1.5"/>${b.innen}${edel ? '<path d="M8 50Q32 44 56 50L54 57Q32 51 10 57Z" fill="#FFC531"/>' : ''}${zahl}</svg>`;
 }
 
 /* Symbole der Ränge, eigene Zeichnungen im Schild (Mitte bei 32/36). */
 const RANGBILDER = {
   zucker: {grund: '#2E4A6B', innen: `<g transform="translate(32,36)"><path d="M-11 -6l11 -6 11 6v13l-11 6 -11 -6z" fill="#F4F1EA"/><path d="M-11 -6l11 6 11 -6M0 0v13" stroke="#C9C2B4" stroke-width="1.2" fill="none"/><circle cx="-5" cy="-6" r="1.2" fill="#fff"/></g>`},
   bohne: {grund: '#24502E', innen: `<g transform="translate(32,35) rotate(-28)"><ellipse rx="9" ry="14" fill="#8C5636"/><path d="M0 -13q-4 13 0 26" stroke="#4A2816" stroke-width="1.8" fill="none"/><ellipse cx="-4" cy="-5" rx="2" ry="4.5" fill="#B9845A" opacity=".75"/></g>`},
+  nuss: {grund: '#3E5A2A', innen: `<g transform="translate(32,36)"><path d="M0 -14c-3 0-5 2-5 4 -6 2-9 8-8 14 1 7 7 10 13 10s12-3 13-10c1-6-2-12-8-14 0-2-2-4-5-4z" fill="#A9652E"/><path d="M-6 -9q6 -3 12 0" stroke="#5A3220" stroke-width="2" fill="none"/><ellipse cx="-5" cy="3" rx="3" ry="5" fill="#C98B4E" opacity=".7"/></g>`},
+  mandel: {grund: '#2A4A5A', innen: `<g transform="translate(32,36) rotate(20)"><path d="M0 -15c8 6 10 16 0 27 -10-11 -8-21 0-27z" fill="#C98B4E"/><path d="M0 -12c3 6 3 14 0 21" stroke="#8C5636" stroke-width="1.2" fill="none"/><path d="M-4 -6l2 1M-5 0l2 1M-4 6l2 1" stroke="#8C5636" stroke-width="1"/></g>`},
   bonbon: {grund: '#7A1E4A', innen: `<g transform="translate(32,35)"><path d="M-9 0l-9 -7v14z" fill="#FF8FB1"/><path d="M9 0l9 -7v14z" fill="#FF8FB1"/><ellipse rx="10" ry="8" fill="#FF5A8A"/><path d="M-6 -5q6 10 12 0" stroke="#fff" stroke-width="1.6" fill="none" opacity=".8"/></g>`},
+  lolli: {grund: '#1C5A6B', innen: `<g transform="translate(32,31)"><rect x="-1.5" y="8" width="3" height="14" rx="1.5" fill="#F4F1EA"/><circle r="11" fill="#FFC531"/><path d="M0 0m-7 0a7 7 0 1 1 7 7a4.5 4.5 0 1 1 -4.5 -4.5a2.5 2.5 0 1 1 2.5 2.5" stroke="#ED1C24" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>`},
   karamell: {grund: '#5A3A12', innen: `<g transform="translate(32,37) rotate(-8)"><rect x="-11" y="-9" width="22" height="19" rx="4" fill="#B8681A"/><rect x="-11" y="-13" width="22" height="19" rx="4" fill="#F0A93B"/><path d="M-6 -9h8" stroke="#FFE3A8" stroke-width="2.2" stroke-linecap="round"/><path d="M-9 6q4 6 8 0" stroke="#F0A93B" stroke-width="3" stroke-linecap="round" fill="none"/></g>`},
-  baer: {grund: 'url(#gRot)', innen: `<g transform="translate(32,36)" fill="#FFB020"><circle cx="-6" cy="-13" r="3.2"/><circle cx="6" cy="-13" r="3.2"/><circle cy="-8" r="7"/><ellipse cy="4" rx="9" ry="9"/><circle cx="-9" cy="-1" r="3"/><circle cx="9" cy="-1" r="3"/><circle cx="-6" cy="12" r="3.4"/><circle cx="6" cy="12" r="3.4"/><circle cx="-2.5" cy="-9" r="1" fill="#7A4A00"/><circle cx="2.5" cy="-9" r="1" fill="#7A4A00"/></g>`},
-  praline: {grund: '#3E2A5A', innen: `<g transform="translate(32,36)"><path d="M-13 2h26l-3 10h-20z" fill="#E9EDF5"/><path d="M-9 3v8M-4 3v9M1 3v9M6 3v8" stroke="#C8CFDC" stroke-width="1"/><path d="M-12 3a12 12 0 0 1 24 0z" fill="url(#gChoc)"/><path d="M-8 -4q2 -3 4 0t4 0t4 0t4 0" stroke="#F4E3C8" stroke-width="1.5" fill="none"/></g>`},
-  trueffel: {grund: '#1E2A3E', innen: `<g transform="translate(32,36)"><circle r="12" fill="#3A1E10"/><circle cx="-4" cy="-4" r="5" fill="#5A3220"/><g fill="#A9744C"><circle cx="5" cy="-6" r="1.1"/><circle cx="-6" cy="5" r="1.1"/><circle cx="6" cy="5" r="1.1"/><circle cx="0" cy="8" r="1.1"/><circle cx="-8" cy="-1" r="1.1"/><circle cx="1" cy="-1" r="1.1"/><circle cx="8" cy="-1" r="1.1"/></g></g>`},
-  tafel: {grund: '#6B3E26', innen: `<g transform="translate(32,36) rotate(-12)"><rect x="-14" y="-9" width="28" height="22" rx="3" fill="#2A140A"/><rect x="-14" y="-12" width="28" height="22" rx="3" fill="url(#gChoc)"/><g fill="url(#gChocD)" stroke="#A06C48" stroke-width=".8"><rect x="-12" y="-10" width="7" height="8" rx="1.5"/><rect x="-3.5" y="-10" width="7" height="8" rx="1.5"/><rect x="5" y="-10" width="7" height="8" rx="1.5"/><rect x="-12" y="0" width="7" height="8" rx="1.5"/><rect x="-3.5" y="0" width="7" height="8" rx="1.5"/><rect x="5" y="0" width="7" height="8" rx="1.5"/></g></g>`},
-  muetze: {grund: '#1F6B5A', innen: `<g transform="translate(32,36)"><path d="M-11 4h22v8h-22z" fill="#E9EDF5"/><path d="M-12 4c-6 -2 -6 -12 1 -12c1 -6 9 -8 11 -3c3 -5 11 -3 11 3c7 0 7 10 1 12z" fill="#fff"/><path d="M-11 8h22" stroke="#C8CFDC" stroke-width="1.2"/></g>`},
-  torte: {grund: '#7A1E2E', innen: `<g transform="translate(32,37)"><rect x="-14" y="1" width="28" height="11" rx="2" fill="#FFF3E0"/><rect x="-9" y="-8" width="18" height="10" rx="2" fill="#FFE0EC"/><path d="M-14 4q3.5 4 7 0t7 0t7 0t7 0M-9 -5q3 3 6 0t6 0t6 0" stroke="#FF8FB1" stroke-width="1.6" fill="none"/><circle cy="-12" r="3.2" fill="#ED1C24"/><path d="M0 -15q2 -3 4 -3" stroke="#2BD9A8" stroke-width="1.4" fill="none"/></g>`},
-  besen: {grund: '#16304A', innen: `<g transform="translate(32,37) rotate(-22)"><rect x="-1.8" y="3" width="3.6" height="13" rx="1.8" fill="#E09A00"/><g fill="none" stroke="url(#gGold)" stroke-width="1.8"><path d="M0 3c-9 -4 -8 -19 0 -19s9 15 0 19"/><path d="M0 3c-4 -4 -4 -19 0 -19s4 15 0 19"/><path d="M0 3v-19"/></g></g><use href="#pStern" transform="translate(46,22) scale(.45)" fill="#FFC531"/>`},
+  baer: {grund: 'url(#gRot)', innen: `<g transform="translate(32,34)" fill="#FFB020"><circle cx="-6" cy="-13" r="3.2"/><circle cx="6" cy="-13" r="3.2"/><circle cy="-8" r="7"/><ellipse cy="4" rx="9" ry="9"/><circle cx="-9" cy="-1" r="3"/><circle cx="9" cy="-1" r="3"/><circle cx="-6" cy="12" r="3.4"/><circle cx="6" cy="12" r="3.4"/><circle cx="-2.5" cy="-9" r="1" fill="#7A4A00"/><circle cx="2.5" cy="-9" r="1" fill="#7A4A00"/></g>`},
+  lakritz: {grund: '#5A1E3A', innen: `<g transform="translate(32,34)"><circle r="12" fill="#1A1A1A"/><path d="M0 0m-9 0a9 9 0 1 1 9 9a6 6 0 1 1 -6 -6a3 3 0 1 1 3 3" stroke="#444" stroke-width="2.2" fill="none"/><circle r="2.2" fill="#FF5A8A"/></g>`},
+  waffel: {grund: '#6B2A1E', innen: `<g transform="translate(32,34) rotate(-10)"><rect x="-13" y="-10" width="26" height="20" rx="3" fill="#E7B27A"/><path d="M-13 -3h26M-13 4h26M-6 -10v20M1 -10v20M8 -10v20" stroke="#B9844E" stroke-width="1.6"/><rect x="-13" y="-10" width="26" height="20" rx="3" fill="none" stroke="#B9844E" stroke-width="1.6"/></g>`},
+  keks: {grund: '#245A5A', innen: `<g transform="translate(32,34)"><circle r="12.5" fill="#D9A066"/><circle r="12.5" fill="none" stroke="#B87A40" stroke-width="1.5" stroke-dasharray="2 2.5"/><g fill="#4A2816"><circle cx="-5" cy="-4" r="2"/><circle cx="4" cy="-6" r="1.7"/><circle cx="5" cy="3" r="2.2"/><circle cx="-3" cy="5" r="1.8"/><circle cx="0" cy="-1" r="1.2"/></g></g>`},
+  marzipan: {grund: '#7A3A5A', innen: `<g transform="translate(32,34)"><ellipse rx="12" ry="10" fill="#C9935E"/><ellipse cx="-3" cy="-3" rx="6" ry="4" fill="#DDAA74"/><g fill="#7A4A2A"><circle cx="5" cy="-2" r="1.1"/><circle cx="-4" cy="5" r="1.1"/><circle cx="3" cy="5" r="1.1"/><circle cx="-7" cy="-1" r="1.1"/></g></g>`},
+  nougat: {grund: '#3A4A2A', innen: `<g transform="translate(32,34) rotate(-6)"><rect x="-12" y="-11" width="24" height="22" rx="3" fill="#F4E3C8"/><rect x="-12" y="-11" width="24" height="7" rx="3" fill="#8C5636"/><rect x="-12" y="4" width="24" height="7" rx="3" fill="#8C5636"/><g fill="#C98B4E"><circle cx="-5" cy="0" r="1.6"/><circle cx="3" cy="-1" r="1.4"/><circle cx="7" cy="1" r="1.2"/></g></g>`},
+  praline: {grund: '#3E2A5A', innen: `<g transform="translate(32,34)"><path d="M-13 2h26l-3 10h-20z" fill="#E9EDF5"/><path d="M-9 3v8M-4 3v9M1 3v9M6 3v8" stroke="#C8CFDC" stroke-width="1"/><path d="M-12 3a12 12 0 0 1 24 0z" fill="url(#gChoc)"/><path d="M-8 -4q2 -3 4 0t4 0t4 0t4 0" stroke="#F4E3C8" stroke-width="1.5" fill="none"/></g>`},
+  trueffel: {grund: '#1E2A3E', innen: `<g transform="translate(32,34)"><circle r="12" fill="#3A1E10"/><circle cx="-4" cy="-4" r="5" fill="#5A3220"/><g fill="#A9744C"><circle cx="5" cy="-6" r="1.1"/><circle cx="-6" cy="5" r="1.1"/><circle cx="6" cy="5" r="1.1"/><circle cx="0" cy="8" r="1.1"/><circle cx="-8" cy="-1" r="1.1"/><circle cx="1" cy="-1" r="1.1"/><circle cx="8" cy="-1" r="1.1"/></g></g>`},
+  baumkuchen: {grund: '#4A2A5A', innen: `<g transform="translate(32,34)"><circle r="13" fill="#3A1E10"/><circle r="11" fill="#F0C27A"/><circle r="8.5" fill="#D99A4E"/><circle r="6" fill="#F0C27A"/><circle r="3.5" fill="#4A2A5A"/></g>`},
+  tafel: {grund: '#6B3E26', innen: `<g transform="translate(32,35) rotate(-12)"><rect x="-14" y="-9" width="28" height="22" rx="3" fill="#2A140A"/><rect x="-14" y="-12" width="28" height="22" rx="3" fill="url(#gChoc)"/><g fill="url(#gChocD)" stroke="#A06C48" stroke-width=".8"><rect x="-12" y="-10" width="7" height="8" rx="1.5"/><rect x="-3.5" y="-10" width="7" height="8" rx="1.5"/><rect x="5" y="-10" width="7" height="8" rx="1.5"/><rect x="-12" y="0" width="7" height="8" rx="1.5"/><rect x="-3.5" y="0" width="7" height="8" rx="1.5"/><rect x="5" y="0" width="7" height="8" rx="1.5"/></g></g>`},
+  muetze: {grund: '#1F6B5A', innen: `<g transform="translate(32,34)"><path d="M-11 4h22v8h-22z" fill="#E9EDF5"/><path d="M-12 4c-6 -2 -6 -12 1 -12c1 -6 9 -8 11 -3c3 -5 11 -3 11 3c7 0 7 10 1 12z" fill="#fff"/><path d="M-11 8h22" stroke="#C8CFDC" stroke-width="1.2"/></g>`},
+  spritzbeutel: {grund: '#2A3A6B', innen: `<g transform="translate(30,32) rotate(-35)"><path d="M-9 -12h18l-7 22h-4z" fill="#E9EDF5"/><path d="M-9 -12q9 -4 18 0" stroke="#C8CFDC" stroke-width="1.5" fill="none"/><path d="M-2 10h4l-1 5h-2z" fill="#9BA3B8"/></g><path d="M40 44q-4 0 -4 -3t4 -3q4 0 4 -3" stroke="#FFF3E0" stroke-width="3" fill="none" stroke-linecap="round"/>`},
+  torte: {grund: '#7A1E2E', innen: `<g transform="translate(32,35)"><rect x="-14" y="1" width="28" height="11" rx="2" fill="#FFF3E0"/><rect x="-9" y="-8" width="18" height="10" rx="2" fill="#FFE0EC"/><path d="M-14 4q3.5 4 7 0t7 0t7 0t7 0M-9 -5q3 3 6 0t6 0t6 0" stroke="#FF8FB1" stroke-width="1.6" fill="none"/><circle cy="-12" r="3.2" fill="#ED1C24"/><path d="M0 -15q2 -3 4 -3" stroke="#2BD9A8" stroke-width="1.4" fill="none"/></g>`},
+  chefmuetze: {grund: '#0F4A40', innen: `<g transform="translate(32,35)"><path d="M-11 4h22v8h-22z" fill="#E9EDF5"/><path d="M-12 4c-6 -2 -6 -12 1 -12c1 -6 9 -8 11 -3c3 -5 11 -3 11 3c7 0 7 10 1 12z" fill="#fff"/><path d="M-11 8h22" stroke="#C8CFDC" stroke-width="1.2"/><use href="#pStern" transform="translate(0,-2) scale(.5)" fill="#FFC531"/></g>`},
+  besen: {grund: '#16304A', innen: `<g transform="translate(32,35) rotate(-22)"><rect x="-1.8" y="3" width="3.6" height="13" rx="1.8" fill="#E09A00"/><g fill="none" stroke="url(#gGold)" stroke-width="1.8"><path d="M0 3c-9 -4 -8 -19 0 -19s9 15 0 19"/><path d="M0 3c-4 -4 -4 -19 0 -19s4 15 0 19"/><path d="M0 3v-19"/></g></g><use href="#pStern" transform="translate(46,22) scale(.45)" fill="#FFC531"/>`},
+  zylinder: {grund: '#8A6A1E', innen: `<g transform="translate(32,35)"><rect x="-8" y="-14" width="16" height="20" rx="2" fill="#1A1A1A"/><rect x="-8" y="1" width="16" height="4" fill="#ED1C24"/><ellipse cy="7" rx="14" ry="3.5" fill="#1A1A1A"/><path d="M-5 -12v12" stroke="#3A3A3A" stroke-width="1.5"/></g>`},
   krone: {grund: '#3A2E7A', innen: `<g transform="translate(32,35)"><path d="M-16 6l4-16 7 9 5-13 5 13 7-9 4 16z" fill="url(#gGold)"/><rect x="-16" y="6" width="32" height="6" rx="2" fill="#E09A00"/></g>`},
+  kaiserkrone: {grund: '#5A1020', innen: `<g transform="translate(32,36)"><path d="M-14 8l-2-12 8 5 8-10 8 10 8-5-2 12z" fill="url(#gGold)"/><rect x="-14" y="8" width="28" height="5" rx="2" fill="#E09A00"/><path d="M0 -15v-5M-2.5 -17.5h5" stroke="#FFD27A" stroke-width="1.6"/><circle cx="0" cy="-11" r="2.2" fill="#ED1C24"/><circle cx="-8" cy="3" r="1.6" fill="#2BD9A8"/><circle cx="8" cy="3" r="1.6" fill="#38B6FF"/></g>`},
+  orden: {grund: '#1E2A5A', innen: `<g transform="translate(32,33)"><path d="M-6 -16h12l-3 12h-6z" fill="#ED1C24"/><path d="M-1.6 -16h3.2l-.8 12h-1.6z" fill="#F4F1EA"/><circle cy="4" r="10" fill="url(#gGold)"/><use href="#pStern" transform="translate(0,4) scale(.65)" fill="#fff"/></g>`},
+  lotus: {grund: '#2A1E5A', innen: `<g transform="translate(32,37)"><path d="M0 -14c5 5 5 12 0 16 -5-4-5-11 0-16z" fill="#FF8FB1"/><path d="M-2 2c-8 0-12-6-12-10 6 0 10 4 12 10zM2 2c8 0 12-6 12-10 -6 0-10 4-12 10z" fill="#FF5A8A"/><path d="M-12 5q12 6 24 0" stroke="#FFC531" stroke-width="2" fill="none"/></g>`},
+  lorbeer: {grund: '#123A3A', innen: `<g transform="translate(32,35)"><path d="M-3 12c-10-4-12-16-6-24M3 12c10-4 12-16 6-24" stroke="#21B88E" stroke-width="1.6" fill="none"/><g fill="#2BD9A8"><ellipse cx="-10" cy="5" rx="2" ry="4.5" transform="rotate(-40 -10 5)"/><ellipse cx="-12" cy="-2" rx="2" ry="4.5" transform="rotate(-15 -12 -2)"/><ellipse cx="-11" cy="-9" rx="2" ry="4.5" transform="rotate(15 -11 -9)"/><ellipse cx="10" cy="5" rx="2" ry="4.5" transform="rotate(40 10 5)"/><ellipse cx="12" cy="-2" rx="2" ry="4.5" transform="rotate(15 12 -2)"/><ellipse cx="11" cy="-9" rx="2" ry="4.5" transform="rotate(-15 11 -9)"/></g><use href="#pStern" transform="translate(0,-1) scale(.6)" fill="url(#gGold)"/></g>`},
+  strahlstern: {grund: '#4A0A2A', innen: `<g transform="translate(32,34)"><path d="M0 -15v3M0 12v3M-15 0h3M12 0h3M-10 -10l2 2M10 -10l-2 2M-10 10l2 -2M10 10l-2 -2" stroke="#FFD27A" stroke-width="1.6" stroke-linecap="round"/><use href="#pStern" fill="url(#gGold)"/></g>`},
+  flamme: {grund: '#1A1030', innen: `<g transform="translate(32,35)"><path d="M0 -16c2 7 10 10 10 19a10 10 0 0 1-20 0c0-6 4-9 5-12 1 4 2 5 4 6 0-6-1-9 1-13z" fill="#FF5A3C"/><path d="M0 -4c1 4 5 6 5 10a5 5 0 0 1-10 0c0-3 2-5 3-7 1 3 2 3 2 3z" fill="#FFC531"/></g>`},
 };
 
 const MOTIVE = {
@@ -338,7 +386,7 @@ function ansichtBibliothek() {
   const L = r.liste, von = Math.max(0, Math.min(r.i - 2, L.length - 5));
   const fenster = L.slice(von, von + 5).map((x, k) => ({...x, j: von + k}));
   const anteil = j => {
-    const a = L[j].ab, b = L[j + 1] ? L[j + 1].ab : a + ENDE_ABSTAND;
+    const a = L[j].ab, b = L[j + 1] ? L[j + 1].ab : a + TITEL_ABSTAND;
     return Math.max(0, Math.min(1, (s.sterne - a) / (b - a)));
   };
 
@@ -777,7 +825,7 @@ function ansichtAbzeichen() {
   const r = rangInfo(s.sterne);
   $('#inhalt').innerHTML = `
   <div class="seitenkopf"><h1>Abzeichen und Ränge</h1><p>Du bist <b style="color:var(--text)">${esc(r.rang.name)}</b>${r.naechst ? `, noch ${r.fehlt} Sterne bis ${esc(r.naechst.name)}` : ', der höchste Rang'}. Sterne bekommst du in jedem Kapitel: halb richtig 1, ab 80 % 2, alles richtig 3.</p></div>
-  <div class="abz" style="margin-bottom:28px">${r.liste.map((x, j) => `<div class="a ${j > r.i ? 'zu' : ''}">${rangBild(x, j > r.i)}<div class="t">${esc(x.name)}</div><div class="w">ab ${x.ab} ★</div></div>`).join('')}</div>
+  <div class="abz" style="margin-bottom:28px">${r.liste.map((x, j) => ({x, j})).filter(({j}) => j < STUFEN.length + TITEL.length * TITEL_STUFEN || j >= r.i).map(({x, j}) => `<div class="a ${j > r.i ? 'zu' : ''}">${rangBild(x, j > r.i)}<div class="t">${esc(x.name)}</div><div class="w">ab ${x.ab} ★</div></div>`).join('')}</div>
   ${lernzeitBlock()}
   <h2 class="h2">Abzeichen</h2>
   <div class="abz">${ABZEICHEN.map(a => { const o = a.pruef(s); return `<div class="a ${o ? '' : 'zu'}">${abzeichenBild(a, o)}<div class="t">${esc(a.t)}</div><div class="m">${esc(a.m)}</div>${o ? '<div class="w">erreicht</div>' : ''}</div>`; }).join('')}</div>`;
