@@ -664,9 +664,14 @@ async function ansichtKapitel(kid, cid) {
 
 function lernRahmen(innen, fuss) {
   const anteil = L.i / L.schritte.length;
+  // Zähler: Folien (inkl. Videos) ohne Fragen, im Quiz die Fragen für sich
+  const akt = L.schritte[Math.min(L.i, L.schritte.length - 1)], frage = akt && akt.typ === 'frage';
+  const gleich = L.schritte.filter(s => (s.typ === 'frage') === frage);
+  const zaehler = `${frage ? 'Frage' : 'Folie'} ${gleich.indexOf(akt) + 1}/${gleich.length}`;
   $('#inhalt').innerHTML = `<div class="lern">
     <div class="lernkopf"><button class="zu" aria-label="Kapitel verlassen" id="zu">✕</button>
       <div class="schritte" role="progressbar" aria-valuenow="${Math.round(anteil * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(3, anteil * 100)}%"></i></div>
+      <span class="zaehler">${zaehler}</span>
       <span style="color:var(--gold);font-weight:700;white-space:nowrap">${sternIcon('#FFC531', 18)} ${L.richtig}/${L.fragen}</span></div>
     <div class="blatt">${innen}</div>${fuss || ''}</div>`;
   $('#zu').onclick = () => { if (L.i === 0 || confirm('Kapitel verlassen? Der Fortschritt in diesem Durchgang geht verloren.')) verlassen(); };
