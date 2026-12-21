@@ -1278,7 +1278,10 @@ function folieHtml(f, c = L.c) {
 /* Diagramme als SVG: art "balken" (gruppiert, senkrecht), "linie", "hbalken" (waagerecht, Rangliste). */
 function diagrammSvg(d) {
   const W = 720, H = d.art === 'hbalken' ? 40 + d.kategorien.length * 34 : 300, R = d.reihen || [];
-  const fmt = v => Number(v).toLocaleString('de-DE', {maximumFractionDigits: d.nachkomma ?? 0});
+  // Nachkommastellen aus den Daten ablesen (0,10 darf nie als 0 erscheinen); "nachkomma" im Diagramm überschreibt.
+  const stellen = v => { const s = String(v); return s.includes('e-') ? 3 : (s.split('.')[1] || '').length; };
+  const nk = d.nachkomma ?? Math.min(3, Math.max(0, ...(R.flatMap(r => r.werte).filter(v => v != null).map(stellen))));
+  const fmt = (v, n = nk) => Number(v).toLocaleString('de-DE', {minimumFractionDigits: Math.min(d.nachkomma ?? 0, n), maximumFractionDigits: n});
   const leg = R.length > 1 ? R.map((r, i) => `<g transform="translate(${70 + i * 150},14)"><rect width="12" height="12" rx="3" fill="${farbe(r.farbe)}"/><text x="18" y="11" class="dl">${esc(r.name)}</text></g>`).join('') : '';
   if (d.art === 'hbalken') {
     /* als HTML statt SVG: Schrift bleibt auf dem Handy lesbar, lange Namen brechen um statt abgeschnitten zu werden */
@@ -1289,11 +1292,15 @@ function diagrammSvg(d) {
     }).join('')}</div>`;
   }
   const alle = R.flatMap(r => r.werte).filter(v => v != null);
-  const lo = d.min ?? Math.min(0, ...alle), hi = d.max ?? Math.max(...alle) * 1.08;
+  // Achse in runden Schritten (1, 2, 2,5, 5 mal Zehnerpotenz), damit die Teilstriche glatte Zahlen tragen
+  const roh = d.min ?? Math.min(0, ...alle), rohHi = d.max ?? Math.max(...alle);
+  const p = 10 ** Math.floor(Math.log10((rohHi - roh) / 4 || 1)), st = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s * 4 >= (rohHi - roh)) || 10 * p;
+  const lo = d.min ?? Math.floor(roh / st) * st, hi = d.max ?? Math.ceil(rohHi * 1.0001 / st) * st;
   const x0 = 64, x1 = W - 16, y0 = 262, y1 = 34, n = d.kategorien.length;
   const y = v => y0 - (v - lo) / (hi - lo) * (y0 - y1);
-  const ticks = [...Array(5)].map((_, i) => lo + (hi - lo) * i / 4);
-  let g = ticks.map(t => `<line x1="${x0}" x2="${x1}" y1="${y(t)}" y2="${y(t)}" class="dg"/><text x="${x0 - 8}" y="${y(t) + 4}" text-anchor="end" class="dl">${fmt(t)}</text>`).join('');
+  const ticks = []; for (let t = Math.ceil(lo / st - 1e-9) * st; t <= hi + st / 1000; t += st) ticks.push(+t.toFixed(10));
+  const tnk = stellen(+st.toFixed(10));
+  let g = ticks.map(t => `<line x1="${x0}" x2="${x1}" y1="${y(t)}" y2="${y(t)}" class="dg"/><text x="${x0 - 8}" y="${y(t) + 4}" text-anchor="end" class="dl">${fmt(t, tnk)}</text>`).join('');
   const schritt = (x1 - x0) / n, jedes = Math.ceil(n / 12);
   g += d.kategorien.map((k, i) => i % jedes ? '' : `<text x="${x0 + schritt * (i + .5)}" y="${y0 + 20}" text-anchor="middle" class="dl">${esc(k)}</text>`).join('');
   if (d.art === 'linie') {
