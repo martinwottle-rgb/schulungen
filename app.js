@@ -1291,9 +1291,11 @@ function diagrammSvg(d) {
   if (d.art === 'hbalken') {
     /* als HTML statt SVG: Schrift bleibt auf dem Handy lesbar, lange Namen brechen um statt abgeschnitten zu werden */
     const max = d.max || Math.max(...R[0].werte);
+    /* Platz für die längste Beschriftung freihalten, damit sie nie über den Rand läuft; die Balken bleiben zueinander maßstäblich */
+    const platz = Math.max(...R[0].werte.map(v => (fmt(v) + (d.einheit || '')).length)) + 2;
     return `<div class="hb" role="img" aria-label="${esc(d.titel || 'Diagramm')}">${d.kategorien.map((k, i) => {
       const w = Math.max(1, R[0].werte[i] / max * 100), f = d.hervorheben && d.hervorheben.includes(k) ? farbe(d.hervorhebFarbe || 'gold') : farbe(R[0].farbe);
-      return `<div class="hbz"><span class="hbk">${esc(k)}</span><span class="hbs"><i style="width:${w.toFixed(1)}%;background:${f}"></i><b>${fmt(R[0].werte[i])}${esc(d.einheit || '')}</b></span></div>`;
+      return `<div class="hbz"><span class="hbk">${esc(k)}</span><span class="hbs"><i style="width:calc((100% - ${platz}ch) * ${(w / 100).toFixed(3)});background:${f}"></i><b>${fmt(R[0].werte[i])}${esc(d.einheit || '')}</b></span></div>`;
     }).join('')}</div>`;
   }
   if (d.art === 'verlauf') {
