@@ -115,6 +115,9 @@ body.lernen .kopf,body.lernen .tableiste{display:none}
 .sterne i{font-style:normal;color:var(--line2)}
 .leer{color:var(--muted);font-size:14px;line-height:1.5}
 @media (max-width:1000px){.raster{grid-template-columns:1fr 1fr}.weiter{grid-column:1/-1}}
+/* nichts nachzuholen: nur zwei Kacheln */
+@media (min-width:1001px){.raster.zwei{grid-template-columns:1.15fr 1fr}}
+@media (min-width:761px) and (max-width:1000px){.raster.zwei .zahlen{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}}
 @media (max-width:760px){
   .raster{grid-template-columns:1fr;gap:12px;margin:16px 0 24px}
   .zahlen{grid-template-columns:repeat(4,1fr);gap:8px}

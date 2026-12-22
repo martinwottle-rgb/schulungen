@@ -538,7 +538,7 @@ function ansichtBibliothek() {
   $('#inhalt').innerHTML = `
   ${rangHtml(s.sterne, startSterne)}
 
-  <section class="raster">
+  <section class="raster${faellig.length ? '' : ' zwei'}">
     <div class="kachel weiter">
       ${weiter ? `<div class="lbl">Weiterlernen</div>
         <h3>${esc(weiter.k.titel)} · Kapitel ${weiter.k.kapitel.indexOf(weiter.c) + 1}<br>${esc(weiter.c.titel)}</h3>
@@ -554,12 +554,11 @@ function ansichtBibliothek() {
       <div class="kachel zahl"><div class="k"><div class="ico" style="background:#123A33"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M5 12l4 4 10-10" stroke="#2BD9A8" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>Kapitel</div><div class="v">${s.geschafft}<small> / ${s.kapitelGesamt}</small></div></div>
       <div class="kachel zahl"><div class="k"><div class="ico" style="background:#16304A"><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6" fill="none" stroke="#38B6FF" stroke-width="2.4"/><path d="M8 14l-2 8 6-3 6 3-2-8" fill="none" stroke="#38B6FF" stroke-width="2.4" stroke-linejoin="round"/></svg></div>Abzeichen</div><div class="v">${ABZEICHEN.filter(a => a.pruef(s)).length}<small> / ${ABZEICHEN.length}</small></div></div>
     </div>
-    <div class="kachel faellig">
+    ${faellig.length ? `<div class="kachel faellig">
       <div class="z"><b style="font-size:15px;font-weight:700">Sterne nachholen</b><span style="color:var(--muted);font-size:12.5px">${faellig.length} Kapitel</span></div>
-      ${faellig.length ? faellig.slice(0, 4).map(f => `<a class="z" href="#/kapitel/${f.k.id}/${f.c.id}"><span>${esc(f.c.titel)}</span>${sterneText(f.st)}</a>`).join('')
-        : `<p class="leer">Hier landen Kapitel mit 1 oder 2 Sternen. Wiederhole sie, um alle 3 zu holen.</p>`}
+      ${faellig.slice(0, 4).map(f => `<a class="z" href="#/kapitel/${f.k.id}/${f.c.id}"><span>${esc(f.c.titel)}</span>${sterneText(f.st)}</a>`).join('')}
       <a class="knopf zweit" style="margin-top:auto" href="#/wiederholen">Wiederholen</a>
-    </div>
+    </div>` : ''}
   </section>
   ${neuigkeitenHtml()}
 
