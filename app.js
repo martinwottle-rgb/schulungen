@@ -575,7 +575,16 @@ function ansichtBibliothek() {
     </a>
   </section>`;
 
-  document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { Z.filter = b.dataset.filter; ansichtBibliothek(); });
+  document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => {
+    const links = $('.filter').scrollLeft;
+    Z.filter = b.dataset.filter; ansichtBibliothek();
+    /* Zeile bleibt, wo sie war; der gewählte Knopf rückt ganz ins Bild */
+    const f = $('.filter'), an = f.querySelector('.an'), r = f.getBoundingClientRect(), a = an.getBoundingClientRect();
+    f.scrollLeft = links;
+    const x = a.left - r.left, rand = 40;
+    if (x - links < rand) f.scrollTo({left: x - rand, behavior: 'smooth'});
+    else if (x + a.width - links > r.width - rand) f.scrollTo({left: x + a.width - r.width + rand, behavior: 'smooth'});
+  });
   if (startSterne < s.sterne) rangAnimieren($('#inhalt .raenge'), startSterne, s.sterne);
 }
 

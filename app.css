@@ -125,7 +125,8 @@ body.lernen .kopf,body.lernen .tableiste{display:none}
   .rang svg{width:40px;height:44px}.rang.akt svg{width:70px;height:77px}.rang{font-size:clamp(8.2px,2.6vw,12px)}.rang.akt{font-size:clamp(9.2px,2.95vw,14px)}
   .raenge.lang .fern{display:none}.raenge.lang .rang,.raenge.lang .rangmarken span{width:33.33%}
   .raenge.lang .rang{font-size:clamp(9.5px,2.9vw,13px)}.raenge.lang .rang.akt{font-size:clamp(10.5px,3.2vw,15px)}
-  .filter{flex-wrap:wrap;overflow:visible}
+  .filter{margin:0 -16px;padding:0 16px;scroll-padding:0 16px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .filter .chip{padding:9px 19px}
   .rangmarken{font-size:10.5px}
 }
 
