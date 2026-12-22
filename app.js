@@ -286,6 +286,7 @@ function kurseUebernehmen(paket) {
   paket.kurse.forEach(k => { Z.kurs[k.id] = k; });
   Z.kurse = paket.kurse.map(kursKopf).sort((a, b) => ((a.reihenfolge || 50) - (b.reihenfolge || 50)) || String(a.titel).localeCompare(b.titel));
   Z.kurseStand = paket.stand || '';
+  Z.kurseHashes = paket.hashes || null;
 }
 
 async function abgleichen(sichtbar) {
@@ -295,7 +296,11 @@ async function abgleichen(sichtbar) {
   try {
     if (Z.modus === 'laptop') {
       const voll = await Promise.all(Z.kurse.map(k => api(`/api/kurs/${encodeURIComponent(k.id)}`)));
-      await Abgleich.kurseHochladen(e, voll);
+      try {
+        const n = await Abgleich.kurseHochladen(e, voll, m => ladeAnzeige(m, 'hoch'));
+        if (n) toast(n === 1 ? 'Kurs hochgeladen, das iPhone kann ihn jetzt holen' : `${n} Kurse hochgeladen, das iPhone kann sie jetzt holen`);
+      } catch (err) { if (!sichtbar) toast(`Kurse nicht hochgeladen: ${err.message}`); throw err; }
+      finally { ladeAnzeige(null); }
       Z.fp.bestellungen = Abgleich.vereinen({bestellungen: Z.fp.bestellungen}, {bestellungen: Z.bestellungen}).bestellungen;
     }
     const vorher = JSON.stringify(Z.fp);
@@ -304,8 +309,10 @@ async function abgleichen(sichtbar) {
       for (const b of Z.fp.bestellungen) await api('/api/bestellungen', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}).catch(() => {});
       Z.bestellungen = await api('/api/bestellungen').catch(() => Z.bestellungen);
     } else {
-      const paket = await Abgleich.kurseHolen(e);
-      if (paket && paket.stand !== Z.kurseStand) { kurseUebernehmen(paket); await paketMerken(paket); }
+      let paket;
+      try { paket = await Abgleich.kurseHolen(e, {stand: Z.kurseStand, kurse: Object.values(Z.kurs), hashes: Z.kurseHashes}, m => ladeAnzeige(m, 'holen')); }
+      finally { ladeAnzeige(null); }
+      if (paket && (paket.hashes || paket.stand !== Z.kurseStand)) { kurseUebernehmen(paket); await paketMerken(paket); }
       Z.bestellungen = Z.fp.bestellungen;
     }
     speichern(true);
@@ -319,6 +326,27 @@ async function abgleichen(sichtbar) {
     return false;
   } finally { abgleichLaeuft = false; }
 }
+
+/* Balken oben, solange Kurse übertragen werden. Beim Hochladen warnt das Fenster vor dem Schließen. */
+let uebertragung = null;
+function ladeAnzeige(m, art) {
+  uebertragung = m ? art : null;
+  let el = $('#uebertragung');
+  if (!m) { if (el) { el.classList.remove('da'); setTimeout(() => { if (!uebertragung) el.remove(); }, 300); } return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'uebertragung'; el.className = 'uebertragung'; el.setAttribute('role', 'status');
+    el.innerHTML = '<div class="uz"><span></span><b></b></div><div class="ub"><i></i></div><small></small>';
+    document.body.append(el);
+    requestAnimationFrame(() => el.classList.add('da'));
+  } else el.classList.add('da');
+  const p = Math.round(m.anteil * 100);
+  el.querySelector('span').textContent = `${m.titel} ${art === 'hoch' ? 'wird hochgeladen' : 'wird geladen'}`;
+  el.querySelector('b').textContent = art === 'hoch' ? `${p} %` : `${m.nr} von ${m.von}`;
+  el.querySelector('i').style.width = `${Math.max(3, p)}%`;
+  el.querySelector('small').textContent = art === 'hoch' ? 'Fenster bitte offen lassen' : 'App bitte offen lassen';
+}
+window.addEventListener('beforeunload', ev => { if (uebertragung === 'hoch') { ev.preventDefault(); ev.returnValue = ''; } });
 
 /* Kurse auf dem iPhone offline vorhalten (Cache Storage verträgt größere Mengen als localStorage). */
 async function paketMerken(p) { try { const c = await caches.open('schulungen-kurse'); await c.put('kurse.json', new Response(JSON.stringify(p))); } catch {} }
@@ -397,13 +425,17 @@ const rangAnteil = (L, j, s) => {
 };
 const rangMarke = (x, i, s) => x.j === i ? `<span class="akt"><span class="zz">${s}</span> ★</span>` : `${x.ab}`;
 
+/* Rangnamen stehen immer in einer Zeile. Sind lange dabei, zeigt das Handy nur drei Ränge („fern“ = dort ausgeblendet). */
 function rangHtml(ziel, anzeige = ziel) {
   const {L, fenster} = rangFenster(ziel);
   const i = rangInfo(anzeige).i;
-  return `<section class="raenge" aria-label="Dein Rang">
-    <div class="rangreihe">${fenster.map(x => `<div class="rang ${x.j === i ? 'akt' : ''} ${x.j > i ? 'zu' : ''}" data-j="${x.j}">${rangBild(x, x.j > i)}<span class="rn">${esc(x.name)}</span></div>`).join('')}</div>
-    <div class="rangbalken">${fenster.map(x => `<i><b data-j="${x.j}" style="width:${rangAnteil(L, x.j, anzeige) * 100}%"></b></i>`).join('')}</div>
-    <div class="rangmarken">${fenster.map(x => `<span data-j="${x.j}">${rangMarke(x, i, anzeige)}</span>`).join('')}</div>
+  const lang = fenster.some(x => x.name.length > 10), t = rangInfo(ziel).i;
+  const von = Math.max(0, Math.min(fenster.findIndex(x => x.j === t) - 1, fenster.length - 3));
+  const fern = n => lang && (n < von || n > von + 2) ? 'fern' : '';
+  return `<section class="raenge${lang ? ' lang' : ''}" aria-label="Dein Rang">
+    <div class="rangreihe">${fenster.map((x, n) => `<div class="rang ${fern(n)} ${x.j === i ? 'akt' : ''} ${x.j > i ? 'zu' : ''}" data-j="${x.j}">${rangBild(x, x.j > i)}<span class="rn">${esc(x.name)}</span></div>`).join('')}</div>
+    <div class="rangbalken">${fenster.map((x, n) => `<i class="${fern(n)}"><b data-j="${x.j}" style="width:${rangAnteil(L, x.j, anzeige) * 100}%"></b></i>`).join('')}</div>
+    <div class="rangmarken">${fenster.map((x, n) => `<span class="${fern(n)}" data-j="${x.j}">${rangMarke(x, i, anzeige)}</span>`).join('')}</div>
     <div class="aufstiegtext" aria-live="polite"></div>
   </section>`;
 }
@@ -1175,7 +1207,7 @@ async function start() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hatteAlten = !!navigator.serviceWorker.controller;
     let neuGeladen = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hatteAlten && !neuGeladen && !L) { neuGeladen = true; location.reload(); } });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hatteAlten && !neuGeladen && !L && !uebertragung) { neuGeladen = true; location.reload(); } });
     navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {});
   }
 }

@@ -1,6 +1,8 @@
 /* Schulungen: verschlüsselter Abgleich über ein privates GitHub-Repo (wie bei der Zeiterfassung).
    Im Repo liegen nur verschlüsselte Dateien im Ordner schulungen/:
-     kurse.json.enc        alle Kurse (lädt der Laptop hoch, das iPhone liest)
+     kurse-index.json.enc  Verzeichnis: je Kurs Titel und Prüfsumme
+     kurs-<id>.json.enc    ein Kurs je Datei (lädt der Laptop hoch, das iPhone liest); übertragen wird nur, was sich geändert hat
+     kurse.json.enc        frühere Form, alle Kurse in einer Datei; wird nur noch gelesen, solange es kein Verzeichnis gibt
      fortschritt.json.enc  Sterne, Fehlerfragen, Bestellungen (beide Geräte, zusammengeführt)
    Verschlüsselung: PBKDF2 (SHA-256, 310000) → AES-GCM-256, Format wie Zeiterfassung {"v":1,salt,iv,daten}.
    Token und Passwort bleiben im localStorage des Geräts. */
@@ -39,7 +41,7 @@ const Abgleich = (() => {
   /* Einrichtung */
   function laden() { try { const e = JSON.parse(localStorage.getItem(SCHLUESSEL) || 'null'); return e && e.repo && e.token && e.passwort ? e : null; } catch { return null; } }
   function speichern({repo, token, passwort}) { localStorage.setItem(SCHLUESSEL, JSON.stringify({repo: repoName(repo), token: String(token).trim(), passwort})); }
-  function loeschen() { localStorage.removeItem(SCHLUESSEL); localStorage.removeItem('schulungen.kurseHash'); }
+  function loeschen() { localStorage.removeItem(SCHLUESSEL); localStorage.removeItem('schulungen.kurseHash'); localStorage.removeItem('schulungen.kurseHash2'); }
   /* Auf github.io teilt sich die App den Speicher mit der Zeiterfassung: deren Einrichtung kann übernommen werden. */
   function ausZeiterfassung() { try { const e = JSON.parse(localStorage.getItem('zeit.abgleich') || 'null'); return e && e.repo && e.token && e.passwort ? e : null; } catch { return null; } }
   const repoName = t => String(t || '').trim().replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
@@ -75,6 +77,29 @@ const Abgleich = (() => {
     return true;
   }
 
+  /* Prüfsummen aller Dateien im Ordner, ohne deren Inhalt zu laden: Map Name → sha */
+  async function verzeichnis(e) {
+    const r = await anfrage(adresse(e, '').replace(/\/$/, ''), {headers: kopf(e)});
+    if (r.status === 404) return new Map();
+    status(r);
+    return new Map((await r.json()).map(d => [d.name, d.sha]));
+  }
+  /* Wie ablegen, aber mit Rückmeldung über die gesendeten Bytes (fetch kann das nicht). melden(anteil 0 bis 1) */
+  function ablegenMitAnzeige(e, datei, text, sha, melden) {
+    return new Promise((ok, fehler) => {
+      const x = new XMLHttpRequest();
+      x.open('PUT', adresse(e, datei));
+      for (const [k, v] of Object.entries(kopf(e, true))) x.setRequestHeader(k, v);
+      x.upload.onprogress = ev => { if (ev.lengthComputable) melden(ev.loaded / ev.total); };
+      x.onerror = x.onabort = x.ontimeout = () => fehler(new Error('GitHub ist nicht erreichbar.'));
+      x.onload = () => {
+        if (x.status === 409 || x.status === 422) return ok(false);
+        try { status({ok: x.status >= 200 && x.status < 300, status: x.status}); ok(true); } catch (err) { fehler(err); }
+      };
+      x.send(JSON.stringify(Object.assign({message: 'Schulungen: ' + datei, content: b64(enc.encode(text))}, sha ? {sha} : {})));
+    });
+  }
+
   /* Fortschritt zusammenführen: nichts geht verloren, Bestwerte gewinnen. */
   function vereinen(a, b) {
     a = a || {}; b = b || {};
@@ -104,10 +129,12 @@ const Abgleich = (() => {
       const gg = z.lernzeit[g] = z.lernzeit[g] || {}, tt = gg[tag] = gg[tag] || {};
       tt[ort] = Math.max(tt[ort] || 0, s || 0);
     }
+    // Bestellungen: der weitere Bearbeitungsstand gewinnt (fertig bleibt fertig), erst bei Gleichstand die jüngere Änderung
+    const stufe = x => ({'in Arbeit': 1, 'zurückgezogen': 2, fertig: 3})[x.status] || 0;
     const best = new Map();
     for (const q of [a, b]) for (const x of (q.bestellungen || [])) {
       const y = best.get(x.id);
-      best.set(x.id, !y ? x : ((x.geaendert || x.bestellt || '') >= (y.geaendert || y.bestellt || '') ? x : y));
+      best.set(x.id, !y ? x : stufe(x) !== stufe(y) ? (stufe(x) > stufe(y) ? x : y) : ((x.geaendert || x.bestellt || '') >= (y.geaendert || y.bestellt || '') ? x : y));
     }
     z.bestellungen = [...best.values()].sort((x, y) => (x.bestellt || '').localeCompare(y.bestellt || ''));
     const kz = Object.entries(z.kapitel).filter(([, w]) => w.zuletzt).sort((x, y) => x[1].zuletzt.localeCompare(y[1].zuletzt)).pop();
@@ -127,22 +154,68 @@ const Abgleich = (() => {
     throw new Error('Abgleich kam mehrfach in Konflikt, bitte später nochmal.');
   }
 
-  /* Kurse hochladen (nur Laptop), wenn sich etwas geändert hat. */
-  async function kurseHochladen(e, kurse) {
-    const text = JSON.stringify(kurse);
-    const h = await hash(text + '|' + e.repo);
-    if (localStorage.getItem('schulungen.kurseHash') === h) return false;
-    const fern = await holen(e, 'kurse.json.enc');
-    if (!await ablegen(e, 'kurse.json.enc', await verschluesseln({stand: new Date().toISOString(), kurse}, e.passwort), fern && fern.sha))
+  const kursDatei = id => `kurs-${id}.json.enc`;
+  const INDEX = 'kurse-index.json.enc';
+
+  /* Kurse hochladen (nur Laptop): nur geänderte. Das Verzeichnis wird nach jedem Kurs geschrieben, damit ein Abbruch
+     nichts kostet: beim nächsten Mal geht es mit dem Rest weiter. melden({titel, nr, von, anteil}) */
+  async function kurseHochladen(e, kurse, melden = () => {}) {
+    const teile = [];
+    for (const k of kurse) { const text = JSON.stringify(k); teile.push({k, groesse: text.length, hash: await hash(text)}); }
+    const gesamt = await hash(teile.map(t => t.k.id + ':' + t.hash).join('|') + '|' + e.repo);
+    if (localStorage.getItem('schulungen.kurseHash2') === gesamt) return 0;
+    const fern = await holen(e, INDEX);
+    const alt = fern ? (await entschluesseln(fern.text, e.passwort)).kurse : {};
+    const shas = await verzeichnis(e);
+    const stand = {};
+    for (const t of teile) if (alt[t.k.id] && shas.has(kursDatei(t.k.id))) stand[t.k.id] = alt[t.k.id];
+    const neu = teile.filter(t => !stand[t.k.id] || stand[t.k.id].hash !== t.hash);
+    const summe = neu.reduce((n, t) => n + t.groesse, 0) || 1;
+    const indexAblegen = async () => {
+      const text = await verschluesseln({stand: new Date().toISOString(), kurse: stand}, e.passwort);
+      for (let versuch = 0; versuch < 2; versuch++) if (await ablegen(e, INDEX, text, (await verzeichnis(e)).get(INDEX))) return;
       throw new Error('Kurse konnten nicht hochgeladen werden (Konflikt).');
-    localStorage.setItem('schulungen.kurseHash', h);
-    return true;
+    };
+    let fertig = 0;
+    for (const [i, t] of neu.entries()) {
+      const zeige = a => melden({titel: t.k.titel, nr: i + 1, von: neu.length, anteil: (fertig + t.groesse * a) / summe});
+      zeige(0);
+      const datei = kursDatei(t.k.id), text = await verschluesseln(t.k, e.passwort);
+      if (!await ablegenMitAnzeige(e, datei, text, shas.get(datei), zeige)
+        && !await ablegenMitAnzeige(e, datei, text, (await verzeichnis(e)).get(datei), zeige)) throw new Error('Kurse konnten nicht hochgeladen werden (Konflikt).');
+      stand[t.k.id] = {titel: t.k.titel, hash: t.hash};
+      await indexAblegen();
+      fertig += t.groesse;
+    }
+    if (!neu.length && Object.keys(alt).length !== Object.keys(stand).length) await indexAblegen();   // ein Kurs wurde entfernt
+    localStorage.setItem('schulungen.kurseHash2', gesamt);
+    return neu.length;
   }
 
-  /* Kurse holen (iPhone). Rückgabe {stand, kurse} oder null. */
-  async function kurseHolen(e) {
-    const fern = await holen(e, 'kurse.json.enc');
-    return fern ? entschluesseln(fern.text, e.passwort) : null;
+  /* Kurse holen (iPhone): nur geänderte laden, den Rest aus dem vorhandenen Paket nehmen.
+     alt = {stand, kurse, hashes}. Rückgabe {stand, kurse, hashes} oder null, wenn es nichts Neues gibt. */
+  async function kurseHolen(e, alt, melden = () => {}) {
+    const fern = await holen(e, INDEX);
+    if (!fern) {
+      const f = await holen(e, 'kurse.json.enc');
+      return f ? entschluesseln(f.text, e.passwort) : null;
+    }
+    const index = await entschluesseln(fern.text, e.passwort);
+    if (alt && alt.hashes && alt.stand === index.stand && Object.entries(index.kurse).every(([id, k]) => alt.hashes[id] === k.hash)) return null;
+    const vorhanden = new Map(((alt && alt.kurse) || []).map(k => [k.id, k])), hashes = (alt && alt.hashes) || {};
+    const ids = Object.keys(index.kurse), neu = ids.filter(id => !vorhanden.has(id) || hashes[id] !== index.kurse[id].hash);
+    const paket = {stand: index.stand, kurse: [], hashes: {}};
+    for (const id of ids) {
+      if (!neu.includes(id)) { paket.kurse.push(vorhanden.get(id)); paket.hashes[id] = hashes[id]; continue; }
+      const i = neu.indexOf(id);
+      melden({titel: index.kurse[id].titel, nr: i + 1, von: neu.length, anteil: i / neu.length});
+      const f = await holen(e, kursDatei(id));
+      if (!f) throw new Error('Ein Kurs fehlt noch, bitte später nochmal abgleichen.');
+      const k = await entschluesseln(f.text, e.passwort);
+      paket.kurse.push(k);
+      paket.hashes[id] = await hash(JSON.stringify(k));
+    }
+    return paket;
   }
 
   return {laden, speichern, loeschen, ausZeiterfassung, fortschritt, kurseHochladen, kurseHolen, vereinen, verschluesseln, entschluesseln};

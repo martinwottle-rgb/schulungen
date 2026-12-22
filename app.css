@@ -73,7 +73,9 @@ body.lernen .kopf,body.lernen .tableiste{display:none}
 /* Rangaufstieg */
 .rang{position:relative}
 .rang svg{transition:width .55s var(--ease),height .55s var(--ease),transform .4s var(--ease),filter .55s}
-.rang .rn{transition:font-size .4s var(--ease)}
+.rang .rn{transition:font-size .4s var(--ease);line-height:1.2;white-space:nowrap}
+.raenge.lang .rang{font-size:clamp(10.5px,1.1vw,13px)}
+.raenge.lang .rang.akt{font-size:clamp(12.5px,1.35vw,15px)}
 .rang.aufstieg svg{animation:aufstieg .9s cubic-bezier(.2,.9,.25,1.25) both}
 .rang.aufstieg::before{content:"";position:absolute;left:50%;top:38%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;background:radial-gradient(circle,rgba(255,210,122,.55) 0%,rgba(255,197,49,.18) 40%,transparent 70%);animation:glanz 1.3s ease-out both;pointer-events:none}
 @keyframes aufstieg{0%{transform:scale(.45) rotate(-14deg);filter:brightness(2.2) drop-shadow(0 0 0 rgba(255,197,49,0))}55%{transform:scale(1.22) rotate(5deg);filter:brightness(1.4) drop-shadow(0 0 22px rgba(255,197,49,.8))}100%{transform:none}}
@@ -116,11 +118,14 @@ body.lernen .kopf,body.lernen .tableiste{display:none}
 @media (max-width:760px){
   .raster{grid-template-columns:1fr;gap:12px;margin:16px 0 24px}
   .zahlen{grid-template-columns:repeat(4,1fr);gap:8px}
-  .zahlen .kachel{padding:10px 6px;text-align:center}
+  .zahlen .kachel{padding:10px 3px;text-align:center}
   .zahlen .zahl{flex-direction:column-reverse;gap:2px}
-  .zahlen .zahl .k{font-size:11px}.zahlen .ico{display:none}
+  .zahlen .zahl .k{font-size:clamp(9px,2.8vw,12px)}.zahlen .ico{display:none}
   .zahlen .zahl .v{font-size:21px}.zahlen .zahl .v small{font-size:12px}
-  .rang svg{width:40px;height:44px}.rang.akt svg{width:70px;height:77px}.rang{font-size:10.5px}.rang.akt{font-size:13px}
+  .rang svg{width:40px;height:44px}.rang.akt svg{width:70px;height:77px}.rang{font-size:clamp(8.2px,2.6vw,12px)}.rang.akt{font-size:clamp(9.2px,2.95vw,14px)}
+  .raenge.lang .fern{display:none}.raenge.lang .rang,.raenge.lang .rangmarken span{width:33.33%}
+  .raenge.lang .rang{font-size:clamp(9.5px,2.9vw,13px)}.raenge.lang .rang.akt{font-size:clamp(10.5px,3.2vw,15px)}
+  .filter{flex-wrap:wrap;overflow:visible}
   .rangmarken{font-size:10.5px}
 }
 
@@ -128,7 +133,7 @@ body.lernen .kopf,body.lernen .tableiste{display:none}
 .bibkopf{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
 .bibkopf h2{font-size:21px;font-weight:700}
 .filter{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
-.chip{font-size:13px;font-weight:600;padding:8px 15px;border-radius:999px;background:var(--card);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.chip{flex:none;font-size:13px;font-weight:600;padding:8px 15px;border-radius:999px;background:var(--card);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
 .chip.an{background:var(--text);color:var(--bg);border-color:var(--text)}
 .bib{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 .welt{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;
@@ -294,6 +299,15 @@ textarea.feld{min-height:110px;resize:vertical;line-height:1.5}
 .toast{position:fixed;left:50%;bottom:calc(76px + var(--safe-b));transform:translate(-50%,30px);opacity:0;background:var(--text);color:var(--bg);
   font-weight:700;font-size:14px;padding:12px 18px;border-radius:14px;transition:all .3s var(--ease);z-index:70;pointer-events:none}
 .toast.da{opacity:1;transform:translate(-50%,0)}
+.uebertragung{position:fixed;z-index:60;right:16px;top:calc(72px + env(safe-area-inset-top));width:min(340px,calc(100vw - 32px));padding:12px 14px;border-radius:14px;
+  background:var(--bg2);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(-12px);transition:opacity .25s,transform .25s;font-size:14px}
+.uebertragung.da{opacity:1;transform:none}
+.uebertragung .uz{display:flex;gap:12px;justify-content:space-between;font-weight:600}
+.uebertragung b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.uebertragung .ub{height:6px;border-radius:3px;background:var(--line);margin:9px 0 7px;overflow:hidden}
+.uebertragung i{display:block;height:100%;border-radius:3px;background:var(--gold);transition:width .25s}
+.uebertragung small{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.uebertragung,.uebertragung i{transition:none}}
 .laden{color:var(--muted);padding:40px 0;text-align:center}
 
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
