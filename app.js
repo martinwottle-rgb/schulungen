@@ -158,7 +158,7 @@ const RANGBILDER = {
 const MOTIVE = {
   tafel: {grund: 'linear-gradient(135deg,#6B3E26,#2A140A)', svg: `<svg width="150" height="104" viewBox="0 0 150 104" aria-hidden="true"><g transform="translate(72,54) rotate(-10)"><rect x="-50" y="-30" width="100" height="66" rx="8" fill="#2A140A"/><g fill="url(#gChocD)" stroke="#A06C48" stroke-width="1"><rect x="-50" y="-34" width="100" height="66" rx="8" fill="url(#gChoc)"/>${tafel(3, 3).replace(/-42/g, '-46')}</g></g><g transform="translate(122,26) rotate(12)"><rect x="-13" y="-10" width="26" height="22" rx="4" fill="#2A140A"/><rect x="-13" y="-13" width="26" height="22" rx="4" fill="url(#gChoc)" stroke="#B07850"/><use href="#pStern" transform="translate(0,-2) scale(.75)" fill="url(#gGold)"/></g></svg>`},
   kutter: {grund: 'linear-gradient(135deg,#B3121A,#4A0A10)', svg: `<svg width="140" height="100" viewBox="0 0 140 100" aria-hidden="true"><ellipse cx="70" cy="76" rx="52" ry="12" fill="#2A0508" opacity=".5"/><path d="M18 52a52 18 0 0 0 104 0v-8H18z" fill="url(#gSilber)"/><ellipse cx="70" cy="44" rx="52" ry="18" fill="#D8DEE9"/><ellipse cx="70" cy="44" rx="40" ry="12" fill="#7B8496"/><ellipse cx="70" cy="44" rx="11" ry="4" fill="#C4CBD8"/><path d="M70 44l30-12 4 3-30 11z" fill="#F3F5FA"/><path d="M70 44l-28 10-3-3 29-9z" fill="#F3F5FA"/></svg>`},
-  nuss: {grund: 'linear-gradient(135deg,#1C6B5A,#0A2A26)', svg: `<svg width="140" height="100" viewBox="0 0 140 100" aria-hidden="true"><path d="M30 74c-8-30 20-52 40-36 20-16 48 6 40 36z" fill="#C98B4E"/><path d="M38 70c-4-20 14-34 32-22 18-12 36 2 32 22z" fill="#E7B27A"/><path d="M70 40v32" stroke="#A86A34" stroke-width="2"/><circle cx="104" cy="30" r="12" fill="#8C5636"/><circle cx="100" cy="26" r="3" fill="#B07850"/></svg>`},
+  nuss: {grund: 'linear-gradient(135deg,#1C6B5A,#0A2A26)', svg: `<svg width="140" height="100" viewBox="0 0 140 100" aria-hidden="true"><ellipse cx="70" cy="91" rx="50" ry="5" fill="#000" opacity=".22"/><g transform="translate(97,60) rotate(10)"><ellipse rx="24" ry="25" fill="#8A4E20"/><ellipse rx="21.5" ry="22.5" fill="#F3DDB3"/><ellipse rx="6" ry="13" fill="#DDBB82"/><path d="M-13-9q-4 8 0 17" stroke="#fff" stroke-width="2.5" fill="none" opacity=".55" stroke-linecap="round"/></g><g transform="translate(52,57) rotate(-10)"><path d="M0-31C9-26 28-19 28 4 28 20 16 28 0 28S-28 20-28 4C-28-19-9-26 0-31z" fill="#A9652E"/><path d="M-9-23C-22-14-24 2-20 14c4-2 7-3 9-3C-15-2-14-13-9-23z" fill="#C98B4E"/><path d="M6-25c8 10 11 24 9 36M0-28c2 12 2 26 1 38" stroke="#8A4E20" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-26 13C-14 7 14 7 26 13 22 24 12 28 0 28S-22 24-26 13z" fill="#E3BC8A"/><path d="M-15 18h.1M-5 21h.1M6 18h.1M15 20h.1M0 15h.1" stroke="#B98A54" stroke-width="2.6" stroke-linecap="round"/></g></svg>`},
   gummi: {grund: 'linear-gradient(135deg,#7A1E4A,#2A0A1C)', svg: `<svg width="140" height="100" viewBox="0 0 140 100" aria-hidden="true"><g opacity=".95"><path d="M40 78c-14 0-16-20-6-34 8-12 20-12 28 0 10 14 8 34-6 34z" fill="#FF4D6D"/><path d="M84 80c-14 0-16-22-4-36 8-10 18-10 26 0 12 14 10 36-4 36z" fill="#FFC531"/><path d="M62 52c-10 0-12-16-4-26 6-8 14-8 20 0 8 10 6 26-4 26z" fill="#2BD9A8"/></g><path d="M36 50q4-6 10-6M80 52q4-6 10-6M58 32q3-5 8-5" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55" fill="none"/></svg>`},
   mischer: {grund: 'linear-gradient(135deg,#16304A,#0A1424)', svg: `<svg width="140" height="100" viewBox="0 0 140 100" aria-hidden="true"><path d="M24 34h92v30a46 22 0 0 1-92 0z" fill="url(#gSilber)"/><ellipse cx="70" cy="34" rx="46" ry="12" fill="#D8DEE9"/><ellipse cx="70" cy="34" rx="36" ry="8" fill="#5A6478"/><path d="M40 34c10-6 20 6 30 0s20 6 30 0" stroke="#F3F5FA" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`},
   start: {grund: 'linear-gradient(135deg,#2A3266,#121633)', svg: `<svg width="96" height="96" viewBox="0 0 120 120" aria-hidden="true"><use href="#logoB"/></svg>`},
@@ -1285,7 +1285,7 @@ function diagrammSvg(d) {
   const W = 720, H = d.art === 'hbalken' ? 40 + d.kategorien.length * 34 : 300, R = d.reihen || [];
   // Nachkommastellen aus den Daten ablesen (0,10 darf nie als 0 erscheinen); "nachkomma" im Diagramm überschreibt.
   const stellen = v => { const s = String(v); return s.includes('e-') ? 3 : (s.split('.')[1] || '').length; };
-  const nk = d.nachkomma ?? Math.min(3, Math.max(0, ...(R.flatMap(r => r.werte).filter(v => v != null).map(stellen))));
+  const nk = d.nachkomma ?? Math.min(3, Math.max(0, ...(R.flatMap(r => r.werte || []).filter(v => v != null).map(stellen))));
   const fmt = (v, n = nk) => Number(v).toLocaleString('de-DE', {minimumFractionDigits: Math.min(d.nachkomma ?? 0, n), maximumFractionDigits: n});
   const leg = R.length > 1 ? R.map((r, i) => `<g transform="translate(${70 + i * 150},14)"><rect width="12" height="12" rx="3" fill="${farbe(r.farbe)}"/><text x="18" y="11" class="dl">${esc(r.name)}</text></g>`).join('') : '';
   if (d.art === 'hbalken') {
@@ -1295,6 +1295,20 @@ function diagrammSvg(d) {
       const w = Math.max(1, R[0].werte[i] / max * 100), f = d.hervorheben && d.hervorheben.includes(k) ? farbe(d.hervorhebFarbe || 'gold') : farbe(R[0].farbe);
       return `<div class="hbz"><span class="hbk">${esc(k)}</span><span class="hbs"><i style="width:${w.toFixed(1)}%;background:${f}"></i><b>${fmt(R[0].werte[i])}${esc(d.einheit || '')}</b></span></div>`;
     }).join('')}</div>`;
+  }
+  if (d.art === 'verlauf') {
+    /* Messkurven über der Zeit: reihen[].punkte = [[x, y], …], achse 'r' = rechte Skala; Skalen als {min, max, schritt, einheit} */
+    const X = d.x, A = {l: d.links, r: d.rechts}, vx0 = 52, vx1 = W - (A.r ? 66 : 16), vy0 = 262, vy1 = 46;
+    const px = v => vx0 + (v - X.min) / (X.max - X.min) * (vx1 - vx0), py = (v, s) => vy0 - (v - s.min) / (s.max - s.min) * (vy0 - vy1);
+    const reihe = s => { const o = []; for (let v = s.min; v <= s.max + 1e-9; v += s.schritt) o.push(+v.toFixed(6)); return o; };
+    let v = reihe(A.l).map(w => `<line x1="${vx0}" x2="${vx1}" y1="${py(w, A.l)}" y2="${py(w, A.l)}" class="dg"/><text x="${vx0 - 8}" y="${py(w, A.l) + 4}" text-anchor="end" class="dl">${fmt(w, 1)}</text>`).join('');
+    if (A.r) v += reihe(A.r).map(w => `<text x="${vx1 + 8}" y="${py(w, A.r) + 4}" class="dl">${fmt(w, 1)}</text>`).join('') + `<text x="${W - 4}" y="${vy1 - 14}" text-anchor="end" class="dl">${esc(A.r.einheit)}</text>`;
+    v += `<text x="4" y="${vy1 - 14}" class="dl">${esc(A.l.einheit)}</text>`;
+    v += reihe(X).map(w => `<text x="${px(w)}" y="${vy0 + 18}" text-anchor="middle" class="dl">${fmt(w, 1)}</text>`).join('') + `<text x="${(vx0 + vx1) / 2}" y="${H - 3}" text-anchor="middle" class="dl">${esc(X.titel || '')}</text>`;
+    v += R.map(r => `<polyline points="${r.punkte.map(q => `${px(q[0]).toFixed(1)},${py(q[1], A[r.achse || 'l']).toFixed(1)}`).join(' ')}" fill="none" stroke="${farbe(r.farbe)}" stroke-width="${r.haupt ? 3.5 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+    v += (d.marken || []).map(m => { const s = A[m.achse || 'l'], mx = px(m.bei), my = py(m.wert, s); return `<circle cx="${mx}" cy="${my}" r="4.5" fill="#FF8A70"/><text x="${mx}" y="${my + (m.unten ? 22 : -10)}" text-anchor="middle" class="dm">${esc(m.text)}</text>`; }).join('');
+    const vl = R.map((r, i) => `<g transform="translate(${vx0 + 60 + i * 180},4)"><rect width="12" height="12" rx="3" fill="${farbe(r.farbe)}"/><text x="18" y="11" class="dl">${esc(r.name)}</text></g>`).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.titel || 'Verlauf')}">${vl}${v}</svg>`;
   }
   const alle = R.flatMap(r => r.werte).filter(v => v != null);
   // Achse in runden Schritten (1, 2, 2,5, 5 mal Zehnerpotenz), damit die Teilstriche glatte Zahlen tragen
