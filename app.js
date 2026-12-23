@@ -1033,13 +1033,18 @@ const zeitstempel = () => { const d = new Date(), zwei = n => String(n).padStart
 /* Neuigkeiten: was sich an Kursen geändert hat (Antworten auf „Mehr dazu“, neue Folien, Videos, Kapitel).
    Stehen in kurs.json unter "neuigkeiten"; gesehene merkt sich der Fortschritt (fp.gesehen), auf allen Geräten. */
 const NEU_ART = {nachtrag: 'Antwort auf deine Frage', folie: 'Neue Folie', video: 'Neues Video', kapitel: 'Neues Kapitel', aenderung: 'Geändert'};
+function vorherAbgeschlossen(k, c, n) {
+  const e = Z.fp.kapitel[schluessel(k.id, c.id)];
+  return !!(e && e.sterne > 0 && e.zuletzt && e.zuletzt < (n.zeit || n.datum));
+}
 function neuigkeitenListe() {
   const g = Z.fp.gesehen || {}, l = [];
   for (const k of Z.kurse) for (const n of (k.neuigkeiten || [])) if (!g[n.id]) {
     const c = k.kapitel.find(x => x.id === n.kapitel);
     if (n.kapitel && !c) continue;
-    // Nur Antworten auf eigene „Mehr dazu“-Anfragen; alles andere wird still ins Kapitel eingebaut (Martin, 11.12.2026).
-    if (!n.anfrage) continue;
+    // Antworten auf eigene „Mehr dazu“-Anfragen immer; neue Folien nur, wenn das Kapitel vorher schon abgeschlossen war.
+    // Alles andere wird still ins Kapitel eingebaut.
+    if (!n.anfrage && !(n.hinweis && c && vorherAbgeschlossen(k, c, n))) continue;
     l.push({k, c, n});
   }
   return l.sort((a, b) => String(b.n.datum).localeCompare(String(a.n.datum)));
@@ -1056,7 +1061,7 @@ function neuigkeitenHtml() {
       if (g.length === 1) return `<a class="neu" href="${ziel(g[0])}" data-neu="${esc(n.id)}"><span class="neuart na-${esc(n.art || 'neu')}">${esc(NEU_ART[n.art] || 'Neu')}</span>
         <b>${esc(n.titel || '')}</b><span class="m">${ort}</span>
         ${n.text ? `<span class="neutext">${md(n.text).replace(/^<p>|<\/p>$/g, '')}</span>` : ''}</a>`;
-      return `<div class="neu gruppe"><span class="neuart na-aenderung">${g.length} Folien überarbeitet</span><span class="m">${ort}</span>
+      return `<div class="neu gruppe"><span class="neuart na-aenderung">${g.length} ${g.every(x => x.n.art === 'folie') ? 'neue Folien' : 'Folien überarbeitet'}</span><span class="m">${ort}</span>
         <ul>${g.map(x => `<li><a href="${ziel(x)}" data-neu="${esc(x.n.id)}"><b>${esc(x.n.titel || '')}</b>${x.n.text ? `<span>${esc(x.n.text)}</span>` : ''}</a></li>`).join('')}</ul>
         <button class="knopf zweit klein" data-neugruppe="${esc(g.map(x => x.n.id).join(' '))}">Alle gesehen</button></div>`;
     }).join('')}</div></section>`;
