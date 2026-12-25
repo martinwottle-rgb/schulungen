@@ -266,7 +266,8 @@ async function fortschrittLaden() {
 
 let speichernTimer;
 function speichern(ohneAbgleich) {
-  localStorage.setItem('schulungen.fp', JSON.stringify(Z.fp));
+  try { localStorage.setItem('schulungen.fp', JSON.stringify(Z.fp)); }
+  catch { toast('Speicher voll, Fortschritt nur auf dem Laptop gesichert'); }
   clearTimeout(speichernTimer);
   speichernTimer = setTimeout(() => {
     if (Z.modus === 'laptop') api('/api/fortschritt', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Z.fp)})
